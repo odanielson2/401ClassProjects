@@ -1,0 +1,147 @@
+---
+title: 'Assignment 5 — Data Analysis (Distributions)'
+author: "Danielson, Olivia"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')`"
+assignment_points: 30
+output:
+  html_document: default
+params:
+  show_code: true
+---
+
+```{r setup, include=FALSE}
+# DO NOT ADD OR REVISE CODE HERE
+knitr::opts_chunk$set(echo = params$show_code, eval = TRUE, error = TRUE)
+# Packages these questions need. Loaded here so the code you write
+# below can use them -- you do not need to load them yourself.
+library(knitr)
+library(moments)
+```
+
+```{r submission_header, echo = FALSE, results = 'asis'}
+.submission_author <- rmarkdown::metadata$author
+if (is.null(.submission_author)) .submission_author <- ""
+.submission_author <- trimws(as.character(.submission_author))
+if (!length(.submission_author) || !nzchar(.submission_author) || tolower(.submission_author) == "lastname, firstname")
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AUTHOR MISSING: replace <code>lastName, firstName</code> in the YAML before submitting.</div>\n\n')
+# Built in two pieces so this line itself cannot satisfy the search below.
+.ai_placeholder <- paste0("(Enter your AI-use disclosure", " here.)")
+.ai_src <- tryCatch(readLines(knitr::current_input(), warn = FALSE),
+                    error = function(e) character())
+if (length(.ai_src) && any(grepl(.ai_placeholder, .ai_src, fixed = TRUE)))
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AI-USE DISCLOSURE MISSING: write your statement in the AI-use disclosure section before submitting. If you used no AI tool, say exactly that.</div>\n\n')
+cat(sprintf("**Render environment:** %s; platform: %s\n\n", R.version.string, R.version$platform))
+```
+
+
+Run `source("knit_both.R")` to create the HTML files. Submit the completed `.Rmd` and the knitted `.html` for grading. Use your browser’s **Print → Save as PDF** for printable copies.
+
+
+## Data Analysis (Distributions) - Week 5
+
+##### (4) Statistical inference depends on using a sampling distribution for a statistic in order to make confidence statements about unknown population parameters. The Central Limit Theorem is used to justify use of the normal distribution as a sampling distribution for statistical inference. Using Nile River flow data from 1871 to 1970, this problem demonstrates sampling distribution convergence to normality. Use the code below to prepare the data.  Refer to this example when completing (4)(c) below.
+
+```{r Part_4}
+
+data(Nile)
+m <- mean(Nile)
+std <- sd(Nile)
+
+x <- seq(from = 400, to = 1400, by = 1)
+hist(Nile, freq = FALSE, col = "darkblue", xlab = "Flow",
+     main = "Histogram of Nile River Flows, 1871 to 1970")
+curve(dnorm(x, mean = m, sd = std), col = "orange", lwd = 2, add = TRUE)
+
+```
+
+(4)(a) (6 points) Using Nile River flow data and the "moments" package, calculate skewness and kurtosis. Present a QQ plot and boxplot of the flow data side-by-side using *qqnorm()*, *qqline()* and *boxplot()*; *par(mfrow = c(1, 2))* may be used to locate the plots side-by-side. Add features to these displays as you choose.
+
+```{r Part_4a}
+
+library(moments) 
+data(Nile)
+
+skewness(Nile)
+kurtosis(Nile)
+
+par(mfrow = c(1, 2))
+
+qqnorm(Nile,
+       main = "Normal QQ Plot of Nile Flows",
+       pch = 19, col = "darkblue")
+qqline(Nile, col = "orange", lwd = 2)
+
+boxplot(Nile,
+        main = "Boxplot of Nile Flows",
+        ylab = "Flow",
+        col = "lightblue",
+        border = "darkblue")
+
+```
+
+(4)(b) (12 points) Using *set.seed(124)* and the Nile data, generate 1000 random samples of size n = 16, with replacement. For each sample drawn, calculate and store the sample mean. This can be done with a for-loop and use of the *sample()* function. Label the resulting 1000 mean values as "sample1". **Repeat these steps using *set.seed(127)* - a different "seed" - and samples of size n = 64.** Label these 1000 mean values as "sample2". Compute and present the means, sample standard deviations and sample variances for "sample1" and "sample2" in a table with the first row for "sample1", the second row for "sample2" and the columns labeled for each statistic.
+
+```{r Part_4b}
+data(Nile)
+
+set.seed(124)
+sample1 <- numeric(1000)
+
+for (i in 1:1000) {
+  sample1[i] <- mean(sample(Nile, size = 16, replace = TRUE))
+}
+
+set.seed(127)
+sample2 <- numeric(1000)
+
+for (i in 1:1000) {
+  sample2[i] <- mean(sample(Nile, size = 64, replace = TRUE))
+}
+
+results <- data.frame(
+  Mean = c(mean(sample1), mean(sample2)),
+  Standard_Deviation = c(sd(sample1), sd(sample2)),
+  Variance = c(var(sample1), var(sample2)),
+  row.names = c("sample1", "sample2")
+)
+
+round(results, 4)
+
+```
+
+(4)(c) (12 points) Present side-by-side histograms of "sample1" and "sample2" with the normal density curve superimposed. To prepare comparable histograms, it will be necessary to use "freq = FALSE" and to maintain the same x-axis with "xlim = c(750, 1050)", and the same y-axis with "ylim = c(0, 0.025)." **To superimpose separate density functions, you will need to use the mean and standard deviation for each "sample" - each histogram - separately.** 
+
+```{r Part_4c}
+par(mfrow = c(1, 2))
+
+hist(sample1,
+     freq = FALSE,
+     xlim = c(750, 1050),
+     ylim = c(0, 0.025),
+     col = "darkblue",
+     main = "Sample Means: n = 16",
+     xlab = "Sample Mean Flow")
+
+curve(dnorm(x, mean = mean(sample1), sd = sd(sample1)),
+      col = "orange", lwd = 2, add = TRUE)
+
+hist(sample2,
+     freq = FALSE,
+     xlim = c(750, 1050),
+     ylim = c(0, 0.025),
+     col = "darkblue",
+     main = "Sample Means: n = 64",
+     xlab = "Sample Mean Flow")
+
+curve(dnorm(x, mean = mean(sample2), sd = sd(sample2)),
+      col = "orange", lwd = 2, add = TRUE)
+
+```
+
+## AI-use disclosure
+
+State which AI tool(s), if any, you used; identify the assignment item(s) on which you used each tool; and explain what the tool contributed and what you changed, checked, or verified yourself.
+
+If you did not use an AI tool, write exactly: `None — I did not use an AI tool on this assignment.`
+
+**Your statement:** (I used Google to help me look up how to make sure that I am comparing, comparable histograms.)

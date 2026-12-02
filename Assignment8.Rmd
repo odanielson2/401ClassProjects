@@ -1,0 +1,363 @@
+---
+title: 'Assignment 8 — Abalone Case Study'
+author: "Danielson, Olivia"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')`"
+assignment_points: 30
+output:
+  html_document: default
+params:
+  show_code: true
+---
+
+```{r setup, include=FALSE}
+# DO NOT ADD OR REVISE CODE HERE
+knitr::opts_chunk$set(echo = params$show_code, eval = TRUE, error = TRUE)
+# Packages these questions need. Loaded here so the code you write
+# below can use them -- you do not need to load them yourself.
+library(ggplot2)
+library(gridExtra)
+library(rockchalk)
+```
+
+```{r submission_header, echo = FALSE, results = 'asis'}
+.submission_author <- rmarkdown::metadata$author
+if (is.null(.submission_author)) .submission_author <- ""
+.submission_author <- trimws(as.character(.submission_author))
+if (!length(.submission_author) || !nzchar(.submission_author) || tolower(.submission_author) == "lastname, firstname")
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AUTHOR MISSING: replace <code>lastName, firstName</code> in the YAML before submitting.</div>\n\n')
+# Built in two pieces so this line itself cannot satisfy the search below.
+.ai_placeholder <- paste0("(Enter your AI-use disclosure", " here.)")
+.ai_src <- tryCatch(readLines(knitr::current_input(), warn = FALSE),
+                    error = function(e) character())
+if (length(.ai_src) && any(grepl(.ai_placeholder, .ai_src, fixed = TRUE)))
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AI-USE DISCLOSURE MISSING: write your statement in the AI-use disclosure section before submitting. If you used no AI tool, say exactly that.</div>\n\n')
+cat(sprintf("**Render environment:** %s; platform: %s\n\n", R.version.string, R.version$platform))
+```
+
+Run `source("knit_both.R")` to create the HTML files. Submit the completed `.Rmd` and the knitted `.html` for grading. Use your browser’s **Print → Save as PDF** for printable copies.
+
+
+
+
+```{r abalone_state, include = FALSE}
+if (!file.exists("abalones.csv")) {
+  stop("abalones.csv was not found in this folder.\n",
+       "  Download abalones.csv from the course site and save it in the SAME folder\n",
+       "  as this .Rmd file, then knit again.\n",
+       "  This folder is: ", getwd(), call. = FALSE)
+}
+mydata <- read.csv("abalones.csv", sep = ",", stringsAsFactors = TRUE)
+mydata$VOLUME <- mydata$LENGTH * mydata$DIAM * mydata$HEIGHT
+mydata$RATIO <- mydata$SHUCK / mydata$VOLUME
+mydata$TYPE <- factor(ifelse(mydata$SEX == "I", "I", "ADULT"))
+mydata$L_SHUCK <- log10(mydata$SHUCK)
+mydata$L_VOLUME <- log10(mydata$VOLUME)
+```
+
+## Abalone Case Study - Week 8
+
+***####   Section 4: (Total of 10 points) ####***
+
+(4)(a1) Since abalone growth slows after class A3, infants in classes A4 and A5 are considered mature and candidates for harvest. You are given code in (4)(a1) to reclassify the infants in classes A4 and A5 as ADULTS. 
+
+```{r Part_4a1}
+mydata$TYPE[mydata$CLASS == "A4" | mydata$CLASS == "A5"] <- "ADULT"
+table(mydata$TYPE)
+
+```
+
+(4)(a2) Regress L_SHUCK as the dependent variable on L_VOLUME, CLASS and TYPE (Kabacoff Section 8.2.4, p. 178-186, the Data Analysis Video #2 and Black Section 14.2). Use the multiple regression model: L_SHUCK ~ L_VOLUME + CLASS + TYPE. Apply *summary()* to the model object to produce results.
+
+```{r Part_4a2}
+
+shuck_model <- lm(L_SHUCK ~ L_VOLUME + CLASS + TYPE,
+                  data = mydata)
+
+summary(shuck_model)
+
+library(ggplot2)
+
+prediction_data <- data.frame(
+  Actual = model.response(model.frame(shuck_model)),
+  Predicted = fitted(shuck_model)
+)
+
+ggplot(prediction_data,
+       aes(x = Actual, y = Predicted)) +
+  geom_point(color = "steelblue", alpha = 0.5) +
+  geom_abline(intercept = 0, slope = 1,
+              color = "red", linetype = "dashed") +
+  coord_equal() +
+  labs(
+    title = "Actual vs. Predicted Log Shuck Weight",
+    subtitle = "R-squared = 0.9504",
+    x = "Actual Log Shuck Weight",
+    y = "Predicted Log Shuck Weight"
+  ) +
+  theme_minimal()
+
+cutoff <- 262.1430
+
+harvest <- subset(mydata, VOLUME > cutoff)
+
+harvest$Predicted_SHUCK <-
+  10^predict(shuck_model, newdata = harvest)
+
+# Correct for back-transformation bias
+harvest$Predicted_SHUCK <- harvest$Predicted_SHUCK *
+  mean(10^residuals(shuck_model))
+
+# Total predicted meat yield
+sum(harvest$Predicted_SHUCK)
+
+# Average predicted meat weight
+mean(harvest$Predicted_SHUCK)
+
+```
+
+**Essay Question:  Interpret the trend in CLASS level coefficient estimates? (Hint:  this question is not asking if the estimates are statistically significant. It is asking for an interpretation of the pattern in these coefficients, and how this pattern relates to the earlier displays).**
+
+***Answer: The CLASS coefficients become steadily more negative from A2 to A5, suggesting that older abalones tend to have less shucked meat than younger ones of the same volume and type. One way to think about it is that two abalones could take up the same amount of space without offering the same amount of meat—the older one would generally be predicted to offer less. This fits the earlier plots showing RATIO and L_RATIO declining across age classes. The regression puts numbers behind that visual pattern: larger size does not necessarily translate into more meat relative to volume.***
+
+**Additional Essay Question:  Is TYPE an important predictor in this regression? (Hint:  This question is not asking if TYPE is statistically significant, but rather how it compares to the other independent variables in terms of its contribution to predictions of L_SHUCK for harvesting decisions.)  Explain your conclusion.**
+
+***Answer: TYPE adds some useful information, but it plays a smaller role than volume and age class in predicting shucked weight. Its coefficient of −0.021 means that, at the same volume and class, infants are predicted to have about 5% less meat than adults. That is a modest adjustment compared with the overall importance of volume and the larger differences across older age classes.For harvesting decisions, I would treat TYPE as a detail that fine-tunes the prediction rather than the main reason to choose an abalone. The adult label alone does not guarantee a better meat yield. Also, because all A4 and A5 abalones were reclassified as adults, TYPE cannot help distinguish candidates within those older classes.***
+
+-----
+
+
+The next two analysis steps involve an analysis of the residuals resulting from the regression model in (4)(a) (Kabacoff Section 8.2.4, p. 178-186).
+
+-----
+
+***#### Section 5: (Total of 10 points) ####***
+
+(5)(a) If "model" is the regression object, use model$residuals and construct a histogram and QQ plot. Compute the skewness and kurtosis. Be aware that with 'rockchalk,' the kurtosis value has 3.0 subtracted from it which differs from the 'moments' package. 
+
+```{r Part_5a, fig.width = 12}
+model_residuals <- shuck_model$residuals
+
+par(mfrow = c(1, 2))
+
+hist(model_residuals,
+     main = "Distribution of Regression Residuals",
+     xlab = "Residual",
+     ylab = "Frequency",
+     col = "pink",
+     border = "white")
+
+qqnorm(model_residuals,
+       main = "Normal QQ Plot of Residuals",
+       col = "forestgreen",
+       pch = 19,
+       cex = 0.6)
+qqline(model_residuals, col = "skyblue", lwd = 2)
+
+# Restore the default layout
+par(mfrow = c(1, 1))
+
+# Calculate skewness and excess kurtosis
+c(
+  Skewness = rockchalk::skewness(model_residuals),
+  Excess_Kurtosis = rockchalk::kurtosis(model_residuals, excess = TRUE)
+)
+
+```
+
+(5)(b) Plot the residuals versus L_VOLUME, coloring the data points by CLASS and, a second time, coloring the data points by TYPE. Keep in mind the y-axis and x-axis may be disproportionate which will amplify the variability in the residuals. Present boxplots of the residuals differentiated by CLASS and TYPE (These four plots can be conveniently presented on one page using *par(mfrow..)* or *grid.arrange()*. Test the homogeneity of variance of the residuals across classes using *bartlett.test()* (Kabacoff Section 9.3.2, p. 222).  
+
+```{r Part_5b, fig.width = 12, fig.height = 8}
+
+plot_data <- model.frame(shuck_model)
+plot_data$Residual <- shuck_model$residuals
+
+residual_limits <- range(plot_data$Residual)
+
+p1 <- ggplot(plot_data,
+             aes(x = L_VOLUME, y = Residual, color = CLASS)) +
+  geom_point(alpha = 0.6, size = 1.5) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  coord_cartesian(ylim = residual_limits) +
+  labs(title = "Residuals vs. Log Volume by Class",
+       x = "L_VOLUME", y = "Residual") +
+  theme_minimal()
+
+p2 <- ggplot(plot_data,
+             aes(x = L_VOLUME, y = Residual, color = TYPE)) +
+  geom_point(alpha = 0.6, size = 1.5) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  scale_color_manual(values = c("ADULT" = "steelblue",
+                                "I" = "orchid")) +
+  coord_cartesian(ylim = residual_limits) +
+  labs(title = "Residuals vs. Log Volume by Type",
+       x = "L_VOLUME", y = "Residual") +
+  theme_minimal()
+
+p3 <- ggplot(plot_data, aes(x = CLASS, y = Residual, fill = CLASS)) +
+  geom_boxplot() +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  coord_cartesian(ylim = residual_limits) +
+  labs(title = "Residuals by Class", x = "Class", y = "Residual") +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+p4 <- ggplot(plot_data, aes(x = TYPE, y = Residual, fill = TYPE)) +
+  geom_boxplot() +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  scale_fill_manual(values = c("ADULT" = "steelblue",
+                               "I" = "orchid")) +
+  coord_cartesian(ylim = residual_limits) +
+  labs(title = "Residuals by Type", x = "Type", y = "Residual") +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+grid.arrange(p1, p2, p3, p4, ncol = 2)
+
+bartlett.test(Residual ~ CLASS, data = plot_data)
+
+```
+
+**Essay Question:  What is revealed by the displays and calculations in (5)(a) and (5)(b)? Does the model 'fit'?  Does this analysis indicate that L_VOLUME, and ultimately VOLUME, might be useful for harvesting decisions? Discuss.**  
+
+***Answer: The results suggest that the model fits reasonably well. The residual histogram is roughly bell-shaped, and the skewness of −0.059 shows very little asymmetry. The QQ plot mostly follows the reference line, although the ends drift away slightly, consistent with the modest excess kurtosis of 0.343. The residual scatterplots show no obvious curve or strong funnel shape, and the boxplots have similar spreads across classes and types. Bartlett’s p-value of 0.4498 also gives no significant evidence of unequal residual variances across classes. These checks support using the regression to estimate meat yield, making L_VOLUME—and ultimately VOLUME—potentially useful for harvesting decisions. The useful distinction is between predicting how much meat an abalone might provide and deciding whether it should be harvested. Volume can help with the first question, but it cannot reliably establish maturity on its own. Also, these checks assess a model that includes CLASS and TYPE, so they do not show that volume alone would perform equally well.***
+
+-----
+
+Harvest Strategy:
+
+There is a tradeoff faced in managing abalone harvest. The infant population must be protected since it represents future harvests. On the other hand, the harvest should be designed to be efficient with a yield to justify the effort. This assignment will use VOLUME to form binary decision rules to guide harvesting. If VOLUME is below a "cutoff" (i.e. a specified volume), that individual will not be harvested. If above, it will be harvested. Different rules are possible.The Management needs to make a decision to implement 1 rule that meets the business goal.
+
+The next steps in the assignment will require consideration of the proportions of infants and adults harvested at different cutoffs. For this, similar "for-loops" will be used to compute the harvest proportions. These loops must use the same values for the constants min.v and delta and use the same statement "for(k in 1:10000)."  Otherwise, the resulting infant and adult proportions cannot be directly compared and plotted as requested. Note the example code supplied below.
+
+-----
+
+***#### Section 6: (Total of 10 points) ####***
+
+(6)(a) A series of volumes covering the range from minimum to maximum abalone volume will be used in a "for loop" to determine how the harvest proportions change as the "cutoff" changes. Code for doing this is provided.
+
+```{r Part_6a}
+
+idxi <- mydata$TYPE == "I"
+idxa <- mydata$TYPE == "ADULT"
+
+max.v <- max(mydata$VOLUME)
+min.v <- min(mydata$VOLUME)
+delta <- (max.v - min.v)/10000
+prop.infants <- numeric(10000)
+prop.adults <- numeric(10000)
+volume.value <- numeric(10000)
+
+total.infants <- sum(idxi)  
+total.adults <- sum(idxa)
+
+for (k in 1:10000) { 
+	value <- min.v + k*delta
+	volume.value[k] <- value
+	prop.infants[k] <- sum(mydata$VOLUME[idxi] <= value)/total.infants
+	prop.adults[k] <-  sum(mydata$VOLUME[idxa] <= value)/total.adults
+}
+
+```
+
+(6)(b) Our first "rule" will be protection of all infants. We want to find a volume cutoff that protects all infants, but gives us the largest possible harvest of adults. We can achieve this by using the volume of the largest infant as our cutoff. You are given code below to identify the largest infant VOLUME and to return the proportion of adults harvested by using this cutoff. You will need to modify this latter code to return the proportion of infants harvested using this cutoff. Remember that we will harvest any individual with VOLUME greater than our cutoff.
+
+```{r Part_6b}
+# Largest infant volume
+(max_inf_vol <- max(mydata$VOLUME[mydata$TYPE == "I"]))  # [1] 526.6383
+
+# Proportion of adults harvested
+sum(mydata$VOLUME[mydata$TYPE == "ADULT"] > max_inf_vol) /
+  total.adults  # [1] 0.2476573
+
+# Add code to calculate the proportion of infants harvested
+# Proportion of infants harvested
+sum(mydata$VOLUME[mydata$TYPE == "I"] > max_inf_vol) /
+  total.infants
+
+# If we use the largest infant volume, we harvest approximately 24.8% of adults and 0%,
+# as expected, of infants.
+
+```
+
+(6)(c) Our next approaches will look at what happens when we use the median infant and adult harvest VOLUMEs. Using the median VOLUMEs as our cutoffs will give us (roughly) 50% harvests. We need to identify the median volumes and calculate the resulting infant and adult harvest proportions for both.
+
+```{r Part_6c}
+# Add code to determine the median infant volume:
+(median_inf_vol <- median(mydata$VOLUME[idxi]))
+
+# Add code to calculate the proportion of infants harvested
+sum(mydata$VOLUME[idxi] > median_inf_vol) / total.infants
+
+# Add code to calculate the proportion of adults harvested
+sum(mydata$VOLUME[idxa] > median_inf_vol) / total.adults
+
+# If we use the median infant volume as our cutoff, we harvest almost 50% of our infants
+# and a little more than 93% of our adults.
+
+
+# Add code to determine the median adult volume:
+(median_adult_vol <- median(mydata$VOLUME[idxa]))
+
+# Add code to calculate the proportion of infants harvested
+sum(mydata$VOLUME[idxi] > median_adult_vol) / total.infants
+
+# Add code to calculate the proportion of adults harvested
+sum(mydata$VOLUME[idxa] > median_adult_vol) / total.adults
+
+# If we use the median adult volume as our cutoff, we harvest almost 50% of adults
+# and approximately 2.4% of infants.
+
+```
+
+(6)(d) Next, we will create a plot showing the infant conserved proportions (i.e. "not harvested," the prop.infants vector) and the adult conserved proportions (i.e. prop.adults) as functions of volume.value. We will add vertical A-B lines and text annotations for the three (3) "rules" considered, thus far:  "protect all infants," "median infant" and "median adult." Your plot will have two (2) curves - one (1) representing infant and one (1) representing adult proportions as functions of volume.value - and three (3) A-B lines representing the cutoffs determined in (6)(b) and (6)(c).
+
+```{r Part_6d, fig.width = 12, fig.height = 6}
+# Plot proportions conserved at each volume cutoff
+plot(volume.value, prop.infants,
+     type = "l", lwd = 2, col = "pink",
+     ylim = c(0, 1),
+     main = "Abalone Conservation at Different Volume Cutoffs",
+     xlab = "Volume Cutoff",
+     ylab = "Proportion Not Harvested")
+
+lines(volume.value, prop.adults,
+      col = "skyblue", lwd = 2)
+
+# Add vertical lines for the three harvest rules
+abline(v = median_inf_vol, col = "orange", lty = 2, lwd = 2)
+abline(v = median_adult_vol, col = "darkgreen", lty = 2, lwd = 2)
+abline(v = max_inf_vol, col = "purple", lty = 2, lwd = 2)
+
+# Label the cutoff lines
+text(median_inf_vol, 0.05,
+     labels = "Median infant", srt = 90,
+     adj = c(0, -0.5), col = "orange")
+
+text(median_adult_vol, 0.05,
+     labels = "Median adult", srt = 90,
+     adj = c(0, -0.5), col = "darkgreen")
+
+text(max_inf_vol, 0.05,
+     labels = "Protect all infants", srt = 90,
+     adj = c(0, -0.5), col = "purple")
+
+legend("bottomright",
+       legend = c("Infants conserved", "Adults conserved"),
+       col = c("pink", "skyblue"),
+       lty = 1, lwd = 2, bty = "n")
+
+```
+
+**Essay Question:  The two 50% "median" values serve a descriptive purpose illustrating the difference between the populations. What do these values suggest regarding possible cutoffs for harvesting?** 
+
+***Answer: The two medians show that choosing a cutoff is about more than finding the middle of the data. Using the infant median of 133.8 would harvest 93.3% of adults, but it would also take nearly half the infants. The adult median of 384.6 offers a more promising balance: it allows about half the adults to be harvested while leaving 97.6% of infants protected. What catches my attention is how much adult harvest we give up to protect that last small group of infants. Raising the cutoff from the adult median to the largest infant’s volume increases infant protection from 97.6% to 100%, but cuts the adult harvest from 49.9% to 24.8%. That makes the adult median a useful starting point for management to consider, though the final cutoff depends on how strongly it prioritizes protecting every infant over the current harvest.***
+
+-----
+
+## AI-use disclosure
+
+State which AI tool(s), if any, you used; identify the assignment item(s) on which you used each tool; and explain what the tool contributed and what you changed, checked, or verified yourself.
+
+If you did not use an AI tool, write exactly: `None — I did not use an AI tool on this assignment.`
+
+**Your statement:** (I asked google how to do the different volume plot to help me get the dashed lines and curves correct.)

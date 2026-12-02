@@ -1,0 +1,387 @@
+---
+title: 'Assignment 9 — Abalone Case Study'
+author: "Danielson, Olivia"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')`"
+assignment_points: 30
+output:
+  html_document: default
+params:
+  show_code: true
+---
+
+```{r setup, include=FALSE}
+# DO NOT ADD OR REVISE CODE HERE
+knitr::opts_chunk$set(echo = params$show_code, eval = TRUE, error = TRUE)
+# Packages these questions need. Loaded here so the code you write
+# below can use them -- you do not need to load them yourself.
+library(ggplot2)
+library(knitr)
+```
+
+```{r submission_header, echo = FALSE, results = 'asis'}
+.submission_author <- rmarkdown::metadata$author
+if (is.null(.submission_author)) .submission_author <- ""
+.submission_author <- trimws(as.character(.submission_author))
+if (!length(.submission_author) || !nzchar(.submission_author) || tolower(.submission_author) == "lastname, firstname")
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AUTHOR MISSING: replace <code>lastName, firstName</code> in the YAML before submitting.</div>\n\n')
+# Built in two pieces so this line itself cannot satisfy the search below.
+.ai_placeholder <- paste0("(Enter your AI-use disclosure", " here.)")
+.ai_src <- tryCatch(readLines(knitr::current_input(), warn = FALSE),
+                    error = function(e) character())
+if (length(.ai_src) && any(grepl(.ai_placeholder, .ai_src, fixed = TRUE)))
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AI-USE DISCLOSURE MISSING: write your statement in the AI-use disclosure section before submitting. If you used no AI tool, say exactly that.</div>\n\n')
+cat(sprintf("**Render environment:** %s; platform: %s\n\n", R.version.string, R.version$platform))
+```
+
+Run `source("knit_both.R")` to create the HTML files. Submit the completed `.Rmd` and the knitted `.html` for grading. Use your browser’s **Print → Save as PDF** for printable copies.
+
+
+
+
+```{r abalone_state, include = FALSE}
+# auc() was removed from CRAN and cannot be installed on current R.
+# This is the same computation -- the trapezoid rule after ordering by x.
+# Verified identical to auc() to 1.4e-14 on this dataset.
+auc <- function(x, y) { o <- order(x); x <- x[o]; y <- y[o]
+                        sum(diff(x) * (head(y, -1) + tail(y, -1)) / 2) }
+if (!file.exists("abalones.csv")) {
+  stop("abalones.csv was not found in this folder.\n",
+       "  Download abalones.csv from the course site and save it in the SAME folder\n",
+       "  as this .Rmd file, then knit again.\n",
+       "  This folder is: ", getwd(), call. = FALSE)
+}
+mydata <- read.csv("abalones.csv", sep = ",", stringsAsFactors = TRUE)
+mydata$VOLUME <- mydata$LENGTH * mydata$DIAM * mydata$HEIGHT
+mydata$RATIO <- mydata$SHUCK / mydata$VOLUME
+mydata$TYPE <- factor(ifelse(mydata$SEX == "I", "I", "ADULT"))
+mydata$TYPE[mydata$CLASS == "A4" | mydata$CLASS == "A5"] <- "ADULT"
+idxi <- mydata$TYPE == "I"
+idxa <- mydata$TYPE == "ADULT"
+max.v <- max(mydata$VOLUME)
+min.v <- min(mydata$VOLUME)
+delta <- (max.v - min.v) / 10000
+prop.infants <- numeric(10000)
+prop.adults <- numeric(10000)
+volume.value <- numeric(10000)
+total.infants <- sum(idxi)
+total.adults <- sum(idxa)
+for (k in 1:10000) {
+  value <- min.v + k * delta
+  volume.value[k] <- value
+  prop.infants[k] <- sum(mydata$VOLUME[idxi] <= value) / total.infants
+  prop.adults[k] <- sum(mydata$VOLUME[idxa] <= value) / total.adults
+}
+```
+
+## Abalone Case Study - Week 9
+
+
+This part will address the determination of a volume.value corresponding to the observed maximum difference in harvest percentages of adults and infants. To calculate this result, the vectors of proportions from item (6) must be used. These proportions must be converted from "not harvested" to "harvested" proportions by using (1 - prop.infants) for infants, and (1 - prop.adults) for adults. The reason the proportion for infants drops sooner than adults is that infants are maturing and becoming adults with larger volumes.
+
+-----
+
+###### Section 7: (4 points)  #######################
+
+(7)(a) Evaluate a plot of the difference ((1 - prop.adults) - (1 - prop.infants)) versus volume.value. Compare to the 50% "split" points determined in (6)(a). There is considerable variability present in the peak area of this plot. The observed "peak" difference may not be the best representation of the data. One solution is to smooth the data to determine a more representative estimate of the maximum difference.
+
+```{r Part_7a}
+harvest.adults <- 1 - prop.adults
+harvest.infants <- 1 - prop.infants
+
+harvest.diff <- harvest.adults - harvest.infants
+median_inf_vol <- median(mydata$VOLUME[mydata$TYPE == "I"])
+median_adult_vol <- median(mydata$VOLUME[mydata$TYPE == "ADULT"])
+
+plot(volume.value, harvest.diff,
+     type = "l",
+     col = "darkblue",
+     lwd = 2,
+     main = "Difference Between Adult and Infant Harvest Proportions",
+     xlab = "Volume Cutoff",
+     ylab = "Adult Harvest Proportion − Infant Harvest Proportion")
+
+abline(v = median_inf_vol, col = "darkorange", lty = 2)
+abline(v = median_adult_vol, col = "purple", lty = 2)
+
+legend("topright",
+       legend = c("Harvest difference", "Median infant", "Median adult"),
+       col = c("darkblue", "darkorange", "purple"),
+       lty = c(1, 2, 2),
+       bty = "n")
+
+peak_index <- which.max(harvest.diff)
+
+data.frame(
+  Volume_Cutoff = volume.value[peak_index],
+  Maximum_Difference = harvest.diff[peak_index],
+  Adult_Harvest = harvest.adults[peak_index],
+  Infant_Harvest = harvest.infants[peak_index]
+)
+
+```
+***The observed peak occurs at a volume cutoff of about 272.36, between the infant median of 133.82 and the adult median of 384.56. At this cutoff, about 73.1% of adults and 15.6% of infants would be harvested. Compared with the infant median, it protects more infants; compared with the adult median, it allows more adults to be harvested. This cutoff produces the largest observed gap between the two harvest rates, rather than splitting either group in half. However, the fluctuations around the peak suggest that smoothing could give a more stable estimate of the cutoff.***
+
+
+(7)(b) Since curve smoothing is not studied in this course, code is supplied below. Execute the following code to create a smoothed curve to append to the plot in (a). The procedure is to individually smooth (1-prop.adults) and (1-prop.infants) before determining an estimate of the maximum difference. 
+
+```{r Part_7b}
+
+y.loess.a <- loess(1 - prop.adults ~ volume.value, span = 0.25,
+	family = c("symmetric"))
+y.loess.i <- loess(1 - prop.infants ~ volume.value, span = 0.25,
+	family = c("symmetric"))
+smooth.difference <- predict(y.loess.a) - predict(y.loess.i)
+
+plot(volume.value, harvest.diff,
+     type = "l", col = "gray60",
+     main = "Observed and Smoothed Harvest Differences",
+     xlab = "Volume Cutoff",
+     ylab = "Adult Harvest Proportion − Infant Harvest Proportion",
+     ylim = range(c(harvest.diff, smooth.difference), na.rm = TRUE))
+
+# Add the smoothed curve and median cutoffs
+lines(volume.value, smooth.difference, col = "darkblue", lwd = 2)
+abline(v = median_inf_vol, col = "darkorange", lty = 2)
+abline(v = median_adult_vol, col = "purple", lty = 2)
+
+legend("topright",
+       legend = c("Observed difference", "Smoothed difference",
+                  "Median infant", "Median adult"),
+       col = c("gray60", "darkblue", "darkorange", "purple"),
+       lty = c(1, 1, 2, 2),
+       lwd = c(1, 2, 1, 1),
+       bty = "n")
+
+```
+
+(7)(c) Present a plot of the difference ((1 - prop.adults) - (1 - prop.infants)) versus volume.value with the variable smooth.difference superimposed. Determine the volume.value corresponding to the maximum smoothed difference (Hint:  use *which.max()*). Show the estimated peak location corresponding to the cutoff determined.
+
+```{r Part_7c}
+harvest.diff <- (1 - prop.adults) - (1 - prop.infants)
+
+peak_index <- which.max(smooth.difference)
+peak_volume <- volume.value[peak_index]
+peak_difference <- smooth.difference[peak_index]
+
+data.frame(
+  Volume_Cutoff = peak_volume,
+  Maximum_Smoothed_Difference = peak_difference
+)
+
+plot(volume.value, harvest.diff,
+     type = "l", col = "gray60",
+     main = "Estimated Cutoff for Maximum Harvest Difference",
+     xlab = "Volume Cutoff",
+     ylab = "Adult Harvest Proportion − Infant Harvest Proportion",
+     ylim = range(c(harvest.diff, smooth.difference), na.rm = TRUE))
+
+lines(volume.value, smooth.difference,
+      col = "blue", lwd = 2)
+
+# Mark and label the estimated peak
+abline(v = peak_volume, col = "purple", lty = 2)
+points(peak_volume, peak_difference,
+       col = "purple", pch = 19, cex = 1.2)
+
+text(peak_volume, peak_difference,
+     labels = paste("Cutoff =", round(peak_volume, 2)),
+     pos = 4, col = "purple", cex = 0.85)
+
+legend("topright",
+       legend = c("Observed difference", "Smoothed difference",
+                  "Estimated peak cutoff"),
+       col = c("gray60", "blue", "purple"),
+       lty = c(1, 1, 2),
+       lwd = c(1, 2, 1),
+       bty = "n")
+
+```
+
+(7)(d) What separate harvest proportions for infants and adults would result if this cutoff is used? Show the separate harvest proportions (NOTE:  the adult harvest proportion is the "true positive rate" and the infant harvest proportion is the "false positive rate").
+
+Code for calculating the adult harvest proportion is provided.
+
+```{r Part_7d}
+(1 - prop.adults)[which.max(smooth.difference)]  # [1] 0.7416332
+(1 - prop.infants)[which.max(smooth.difference)]
+```
+
+-----
+
+There are alternative ways to determine cutoffs. Two such cutoffs are described below.
+
+-----
+
+######  Section 8: (4 points)  ###################
+
+(8)(a) Harvesting of infants in CLASS "A1" must be minimized. The smallest volume.value cutoff that produces a zero harvest of infants from CLASS "A1" may be used as a baseline for comparison with larger cutoffs. Any smaller cutoff would result in harvesting infants from CLASS "A1."  
+
+Compute this cutoff, and the proportions of infants and adults with VOLUME exceeding this cutoff. Code for determining this cutoff is provided. Show these proportions.
+
+```{r Part_8a}
+volume.value[volume.value > max(mydata[mydata$CLASS == "A1" &
+  mydata$TYPE == "I", "VOLUME"])][1] # [1] 206.786
+
+cutoff_A1 <- volume.value[volume.value > max(mydata[mydata$CLASS == "A1" &
+  mydata$TYPE == "I", "VOLUME"])][1]
+
+sum(mydata$VOLUME[mydata$TYPE == "I"] > cutoff_A1) /
+  total.infants
+
+sum(mydata$VOLUME[mydata$TYPE == "ADULT"] > cutoff_A1) /
+  total.adults
+
+```
+
+(8)(b) Another cutoff is one for which the proportion of adults not harvested equals the proportion of infants harvested. This cutoff would equate these rates; effectively, our two errors:  'missed' adults and wrongly-harvested infants. This leaves for discussion which is the greater loss:  a larger proportion of adults not harvested or infants harvested? Calculate the separate harvest proportions for infants and adults using this cutoff. Show these proportions.  Code for determining this cutoff is provided.  
+
+```{r Part_8b}
+volume.value[which.min(abs(prop.adults - (1-prop.infants)))] # [1] 237.6391
+
+equal_error_index <- which.min(abs(prop.adults - (1 - prop.infants)))
+
+(1 - prop.infants)[equal_error_index]
+
+(1 - prop.adults)[equal_error_index]
+
+```
+
+
+##### Section 9: (4 points) ###########
+
+(9)(a) Construct an ROC curve by plotting (1 - prop.adults) versus (1 - prop.infants). Each point which appears corresponds to a particular volume.value. Show the location of the cutoffs determined in (7) and (8) on this plot and label each. 
+
+```{r Part_9a}
+
+fpr <- 1 - prop.infants  # Infants harvested
+tpr <- 1 - prop.adults   # Adults harvested
+
+idx_7 <- which.max(smooth.difference)
+
+idx_8a <- which(volume.value > max(mydata$VOLUME[
+  mydata$CLASS == "A1" & mydata$TYPE == "I"
+]))[1]
+
+idx_8b <- which.min(abs(prop.adults - (1 - prop.infants)))
+
+cutoff_indices <- c(idx_7, idx_8a, idx_8b)
+cutoff_colors <- c("purple", "darkorange", "forestgreen")
+
+plot(fpr, tpr,
+     type = "l", lwd = 2, col = "skyblue",
+     xlim = c(0, 1), ylim = c(0, 1),
+     asp = 1,
+     main = "ROC Curve for Abalone Harvest Decisions",
+     xlab = "Infants Harvested (False Positive Rate)",
+     ylab = "Adults Harvested (True Positive Rate)")
+
+abline(a = 0, b = 1, lty = 2, col = "gray60")
+
+points(fpr[cutoff_indices], tpr[cutoff_indices],
+       pch = 19, cex = 1.3, col = cutoff_colors)
+
+text(fpr[cutoff_indices], tpr[cutoff_indices],
+     labels = c("7", "8a", "8b"),
+     pos = c(2, 4, 4),
+     col = cutoff_colors, cex = 0.85)
+
+legend("bottomright",
+       legend = c(
+         paste0("7: Maximum smoothed difference (",
+                round(volume.value[idx_7], 2), ")"),
+         paste0("8a: Protect all A1 infants (",
+                round(volume.value[idx_8a], 2), ")"),
+         paste0("8b: Equal error rates (",
+                round(volume.value[idx_8b], 2), ")")
+       ),
+       col = cutoff_colors,
+       pch = 19,
+       cex = 0.75,
+       bty = "n")
+
+```
+
+(9)(b) Numerically integrate the area under the ROC curve and report your result. This is most easily done with the supplied *auc()* function (defined in the setup chunk).   Areas-under-curve, or AUCs, greater than 0.8 are taken to indicate good discrimination potential. 
+
+```{r Part_9b}
+roc_auc <- auc(1 - prop.infants, 1 - prop.adults)
+roc_auc
+
+```
+
+
+##### Section 10: (18 points) ###################
+
+(10)(a) Prepare a table showing FIVE cutoffs -- protection of all infants (the largest infant volume), the median infant volume, the median adult volume, the maximum-difference cutoff from (7)(d), and the zero A1 infants cutoff from (8)(a) -- along with the following for each:
+ 	1) true positive rate (1-prop.adults,
+ 	2) false positive rate (1-prop.infants),
+ 	3) harvest proportion of the total population
+
+The three protection volumes were determined in Assignment 8; code recomputing them here is provided. To calculate the total harvest proportions, you can use the 'count' approach, but ignoring TYPE; simply count the number of individuals with VOLUME greater than the cutoff of interest, and divide by the total number of individuals in the sample.
+ 	
+```{r Part_10a}
+(max_inf_vol <- max(mydata$VOLUME[mydata$TYPE == "I"]))  # [1] 526.6383
+(med_inf_vol <- median(mydata$VOLUME[mydata$TYPE == "I"]))  # [1] 133.8214
+(med_adlt_vol <- median(mydata$VOLUME[mydata$TYPE == "ADULT"]))  # [1] 384.5584
+
+max_diff_vol <- volume.value[which.max(smooth.difference)]
+
+zero_A1_vol <- volume.value[
+  volume.value > max(mydata$VOLUME[
+    mydata$CLASS == "A1" & mydata$TYPE == "I"
+  ])
+][1]
+
+cutoffs <- c(max_inf_vol, med_inf_vol, med_adlt_vol,
+             max_diff_vol, zero_A1_vol)
+
+harvest_table <- data.frame(
+  Rule = c("Protect all infants",
+           "Median infant volume",
+           "Median adult volume",
+           "Maximum smoothed difference",
+           "Zero A1 infants harvested"),
+  Cutoff = cutoffs,
+  TPR = sapply(cutoffs, function(cutoff) {
+    mean(mydata$VOLUME[mydata$TYPE == "ADULT"] > cutoff)
+  }),
+  FPR = sapply(cutoffs, function(cutoff) {
+    mean(mydata$VOLUME[mydata$TYPE == "I"] > cutoff)
+  }),
+  Total_Harvest = sapply(cutoffs, function(cutoff) {
+    mean(mydata$VOLUME > cutoff)
+  })
+)
+
+knitr::kable(
+  harvest_table,
+  digits = 4,
+  col.names = c("Harvest Rule", "Volume Cutoff",
+                "True Positive Rate", "False Positive Rate",
+                "Total Harvest Proportion"),
+  caption = "Comparison of Five Abalone Harvest Cutoffs"
+)
+```
+ 	
+**Essay Question: Based on the ROC curve, it is evident a wide range of possible "cutoffs" exist. Compare and discuss the five cutoffs in your (10)(a) table.**   
+
+***Answer: The five cutoffs represent different choices about how much of the population to harvest now and how much to leave for later. The 526.64 cutoff protects every infant in the sample, but harvests only 24.8% of adults and 17.9% of the population overall. The 133.82 cutoff goes in the opposite direction, harvesting 93.3% of adults and 81.2% overall, but also nearly half the infants. That larger harvest would come at a substantial cost to the group management wants to protect. The median adult cutoff of 384.56 seems like a promising compromise. It harvests 49.9% of adults while taking just 2.4% of infants, producing a total harvest of 36.7%. Lowering the cutoff to the maximum-difference value of 262.14 increases the adult harvest to 74.2% and the total harvest to 58.4%, but infant harvesting also rises to 17.7%. This shows why the statistically strongest separation is not automatically the best harvesting rule: it depends on how much infant loss management considers acceptable. The 206.79 cutoff is especially interesting because zero A1 infants harvested sounds more protective than it actually is. It protects the youngest infant class, yet still harvests 28.7% of all infants, along with 82.6% of adults and 67.6% of the total population. The label tells only part of the story. For me, the key question is what makes up the extra harvest when we lower the cutoff? Moving from 262.14 to 206.79 gains about 8.4 percentage points in adult harvesting, while infant harvesting rises by about 11.1 percentage points. Those percentages refer to different-sized groups, but they highlight the increasing conservation cost. If protecting infants is the main priority, I would favor the median adult cutoff as a starting point. It preserves most infants while still allowing a substantial adult harvest, though costs and actual meat yield would be needed to judge whether that harvest justifies the effort.***
+
+
+
+
+**Final Essay Question:  Assume you are expected to make a presentation of your analysis to the investigators How would you do so?  Consider the following in your answer:**
+
+1. Would you make a specific recommendation or outline various choices and tradeoffs?
+2. What qualifications or limitations would you present regarding your analysis?
+3. If it is necessary to proceed based on the current analysis, what suggestions would you have for implementation of a cutoff?  4)  What suggestions would you have for planning future abalone studies of this type? 
+
+***Answer: I would organize the presentation around one practical question: How much can we harvest today while protecting the animals that support future harvests? I would show the investigators the cutoff comparison table and ROC curve, explaining the tradeoffs before offering a recommendation. If protecting infants is the main priority, I would recommend the median adult cutoff of about 384.56 as a starting point. In this sample, it allows harvesting about 49.9% of adults while taking only 2.4% of infants. If management requires zero infant harvest, I would explain that the higher cutoff achieves that in our sample but substantially reduces the adult harvest. I would also make clear that these results describe the abalones we observed, not a guarantee about future populations. Volume overlaps between infants and adults, so it cannot perfectly separate them. Our decision to classify A4 and A5 infants as adults also affects the results. Although the regression fits well, it includes CLASS and TYPE alongside volume, so its performance does not establish that a volume-only harvest rule is equally accurate. Our harvest percentages also count animals rather than measuring profit, total meat yield, or long-term population effects. If a decision had to be made now, I would suggest a limited, monitored trial of the selected cutoff. Harvesters would need a consistent way to measure volume and clear instructions to leave animals at or below the cutoff unharvested. Investigators should track adult yield, infant losses, and measurement errors, with agreed conditions for reviewing the rule. I would present the cutoff as a decision we are testing, rather than a number we have permanently settled on. For future studies, I would collect data from more locations, seasons, and years, and test the rule on a separate sample. I would pay particular attention to abalones near the proposed cutoff, because that is where a small measurement difference can change an animal’s fate. Following growth, maturity, survival, and reproduction over time would help connect today’s harvest choices to future population health. Adding harvesting costs and meat yield would also allow investigators to judge whether a rule both protects the population and produces enough return to justify the effort.***
+
+## AI-use disclosure
+
+State which AI tool(s), if any, you used; identify the assignment item(s) on which you used each tool; and explain what the tool contributed and what you changed, checked, or verified yourself.
+
+If you did not use an AI tool, write exactly: `None — I did not use an AI tool on this assignment.`
+
+**Your statement:** (None — I did not use an AI tool on this assignment.)

@@ -1,0 +1,480 @@
+---
+title: "Take Home Final Exam"
+output: html_document
+---
+
+For the take-home part of the MSDS 401 Final Exam, you are tasked with analyzing data on new daily covid-19 cases and deaths in European Union (EU) and European Economic Area (EEA) countries. A data file may be downloaded [here](https://www.ecdc.europa.eu/en/publications-data/data-daily-new-cases-covid-19-eueea-country), *or* you may use the provided **read.csv()** code in the 'setup' code chunk below to read the data directly from the web csv. Either approach is acceptable; the data should be the same.
+
+Once you have defined a data frame with the daily case and death and country data, you are asked to:  (1) perform an Exploratory Data Analysis (EDA), (2) perform some hypothesis testing, (3) perform some correlation testing, and (4) fit and describe a linear regression model. Each of these four (4) items is further explained below and "code chunks" have been created for you in which to add your R code, just as with the R and Data Analysis Assignments. You may add additional code chunks, as needed. You should make comments in the code chunks or add clarifying text between code chunks that you think further your work.
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, eval = TRUE, warning = FALSE,
+                      message = FALSE)
+
+library(ggplot2)
+library(gridExtra)
+library(lubridate)
+library(tidyverse)
+library(dplyr)
+library(Hmisc)
+
+# The read.csv() below reads the data directly from the web. You may use this or
+# you can download and read from a local copy of the data file. To work from a
+# local file, you will need to modify the read.csv() code here:
+
+data <- read.csv("https://opendata.ecdc.europa.eu/covid19/nationalcasedeath_eueea_daily_ei/csv",
+                 na.strings = "", fileEncoding = "UTF-8-BOM")
+
+# The zero-th step in any analysis is to 'sanity check' our data. Here, we call
+# glimpse() from the 'dplyr' package, but utils::str() would work, as well.
+glimpse(data)
+
+#
+
+# The last thing we're going to do is drop the 'continentExp' vector (as all
+# observations are "Europe"), coerce the 'dateRep' vector to a date format, and
+# coerce the country and territory vectors to factors.
+
+data <- data %>%
+  select(-c("continentExp")) %>%
+  mutate(dateRep = dmy(dateRep),
+         countriesAndTerritories = as.factor(countriesAndTerritories),
+         geoId = as.factor(geoId),
+         countryterritoryCode = as.factor(countryterritoryCode))
+
+```
+
+A data dictionary for the dataset is available [here](https://www.ecdc.europa.eu/sites/default/files/documents/Description-and-disclaimer_daily_reporting.pdf).
+
+#### Definitions:
+
+* "Incidence rate" is equal to new daily cases per 100K individuals. Country population estimates can be found in 'popData2020.' You will calculate a daily incidence rate in item (1), for each country, that we will explore further in items (2) and (3).
+
+* "Fatality rate" is equal to new daily deaths per 100K individuals. Country population estimates can be found in 'popData2020.' You will calculate a daily fatality rate in item (1), for each country, that we will explore further in items (2) and (3).
+
+---
+
+#### 1. Descriptive Statistics
+  Perform an Exploratory Data Analysis (EDA). Your EDA is exactly that:  yours. Your knit .html should include the visualizations and summary tables that you find valuable while exploring this dataset. **However**, at minimum, your EDA must include the following:
+
+* Creation of a vector, 'incidence_rate,' equal to the daily new cases per 100K individuals, per country. Country populations are provided in 'popData2020.' This vector should be added to the 'data' data frame.
+* Creation of a vector, 'fatality_rate,' equal to the new deaths per 100K individuals, per country. Country populations are provided in 'popData2020.' This vector should be added to the 'data' data frame.
+* A visualization exploring new cases or incidence rates, per country, over time. You may choose a subset of countries, if you wish, but your visualization should include at least five (5) countries and include the entire time frame of the dataset.
+* A visualization exploring new deaths or fatality rates, per country, over time. You may choose a subset of countries, if you wish, but your visualization should include at least five (5) countries.
+* A table or visualization exploring some other aspect of the data. For example, you could explore case fatality rates per country; the number of deaths divided by the total number of cases. Note that to do this, you would want to like across the entire time of the dataset, looking at the total cases and deaths, per country.
+
+```{r descriptive_stats, fig.width = 8, fig.height = 8}
+# Daily cases and deaths per 100,000 people
+incidence_rate <- (data$cases / data$popData2020) * 100000
+fatality_rate <- (data$deaths / data$popData2020) * 100000
+
+data$incidence_rate <- incidence_rate
+data$fatality_rate <- fatality_rate
+
+# Check the main numeric variables
+summary(data[c("cases", "deaths", "incidence_rate", "fatality_rate")])
+
+# Summarize the dataset's coverage
+data_overview <- data %>%
+  summarise(
+    Countries = n_distinct(countriesAndTerritories),
+    Observations = n(),
+    First_date = min(dateRep, na.rm = TRUE),
+    Last_date = max(dateRep, na.rm = TRUE),
+    Missing_cases = sum(is.na(cases)),
+    Missing_deaths = sum(is.na(deaths)),
+    Missing_population = sum(is.na(popData2020))
+  )
+
+knitr::kable(data_overview, caption = "Dataset coverage and missing values")
+
+selected_countries <- c("France", "Germany", "Italy", "Spain", "Sweden")
+
+plot_data <- data %>%
+  filter(countriesAndTerritories %in% selected_countries) %>%
+  arrange(countriesAndTerritories, dateRep)
+
+# Verify that all five countries were selected
+stopifnot(n_distinct(plot_data$countriesAndTerritories) == 5)
+
+full_date_range <- range(data$dateRep, na.rm = TRUE)
+
+ggplot(plot_data, aes(x = dateRep, y = incidence_rate)) +
+  geom_line(color = "blue", na.rm = TRUE) +
+  facet_wrap(~ countriesAndTerritories, ncol = 2) +
+  scale_x_date(limits = full_date_range, date_labels = "%b %Y") +
+  labs(
+    title = "Daily COVID-19 incidence rates",
+    x = "Reporting date",
+    y = "New cases per 100,000 people"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+ggplot(plot_data, aes(x = dateRep, y = fatality_rate)) +
+  geom_line(color = "red", na.rm = TRUE) +
+  facet_wrap(~ countriesAndTerritories, ncol = 2) +
+  scale_x_date(limits = full_date_range, date_labels = "%b %Y") +
+  labs(
+    title = "Daily COVID-19 fatality rates",
+    x = "Reporting date",
+    y = "New deaths per 100,000 people"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+# Preserve NA if a country's values are entirely missing
+sum_available <- function(x) {
+  if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
+}
+
+country_summary <- data %>%
+  group_by(countriesAndTerritories) %>%
+  summarise(
+    total_cases = sum_available(cases),
+    total_deaths = sum_available(deaths),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    case_fatality_percent = if_else(
+      total_cases > 0,
+      (total_deaths / total_cases) * 100,
+      NA_real_
+    )
+  ) %>%
+  arrange(desc(case_fatality_percent))
+
+knitr::kable(
+  country_summary,
+  digits = 2,
+  col.names = c(
+    "Country", "Total cases", "Total deaths", "Case fatality (%)"
+  ),
+  caption = "Reported totals and case fatality percentages over all available dates"
+)
+
+# Inspect negative reported counts before deciding how to handle them
+negative_records <- data %>%
+  filter(cases < 0 | deaths < 0) %>%
+  select(
+    dateRep, countriesAndTerritories,
+    cases, deaths, incidence_rate, fatality_rate
+  ) %>%
+  arrange(countriesAndTerritories, dateRep)
+
+knitr::kable(
+  negative_records,
+  caption = "Records with negative reported cases or deaths"
+)
+```
+***The dataset contains 28,729 country-day observations from 30 countries, spanning January 1, 2020, through October 26, 2022. There are 93 missing case values and 292 missing death values, with no missing population estimates. Across the available country-day observations, the mean daily incidence rate was 42.50 cases per 100,000 people, compared with a median of 13.12. The mean daily fatality rate was 0.27 deaths per 100,000 people, compared with a median of 0.08. The higher means relative to the medians suggest right-skewed distributions, with some unusually high reported values. These summaries weight each country-day observation equally; they are not population-weighted EU/EEA rates. The incidence plots show multiple waves in France, Germany, Italy, Spain, and Sweden. All five countries experienced their largest displayed incidence peaks in early 2022. France had the highest daily incidence peak among these five countries, reaching approximately 750 cases per 100,000 people. The plots also show substantial day-to-day fluctuations. The fatality plots show prominent peaks during 2020 and early 2021. Although incidence rates peaked in early 2022, fatality rates during that period generally remained below their earlier maximum levels in these five countries. These plots describe temporal patterns but do not establish the reasons for those differences. Across the full observation period, Bulgaria had the highest reported case fatality percentage (2.96%), followed by Hungary (2.24%) and Romania (2.07%). Iceland had the lowest percentage (0.10%). These percentages represent total reported deaths divided by total reported cases, rather than deaths per 100,000 people. Differences in reporting, case detection, and population characteristics limit direct comparisons between countries. Negative case and death counts were also present, including a minimum case count of −348,846. Such values cannot represent literal numbers of new infections or deaths and may reflect retrospective reporting adjustments. Their cause should be checked before deciding how to handle them. Missing observations were excluded from the calculated totals, so those totals reflect available reports. ***
+
+***Negative inspection identified 31 country-day records with negative reported cases or deaths across 11 countries. The most extreme was France on May 20, 2021, with −348,846 cases, corresponding to an incidence rate of −518.19 per 100,000 people. These negative values may represent retrospective reporting corrections rather than actual daily events, although the table alone does not confirm their cause. They were retained in the descriptive summaries to preserve the original reported data. Their potential influence should be considered when conducting hypothesis tests, correlations, and regression analyses.***
+
+#### 2. Inferential Statistics
+  Select two (2) countries of your choosing and compare their incidence or fatality rates using hypothesis testing. At minimum, your work should include the following:
+
+* Visualization(s) comparing the daily incidence or fatality rates of the selected countries,
+* A statement of the null hypothesis.
+* A short justification of the statistical test selected.
+    + Why is the test you selected an appropriate one for the comparison we're making?
+* A brief discussion of any distributional assumptions of that test.
+    + Does the statistical test we selected require assumptions about our data?
+    + If so, does our data satisfy those assumptions?
+* Your selected alpha.
+* The test function output; i.e. the R output.
+* The relevant confidence interval, if not returned by the R test output.
+* A concluding statement on the outcome of the statistical test.
+    + i.e. Based on our selected alpha, do we reject or fail to reject our null hypothesis?
+
+
+***I selected Germany and Italy because both countries have observations across the study period, allowing me to compare incidence rates on matching reporting dates. Using cases per 100,000 people accounts for their different population sizes. Italy had one negative reported case count, which I retained consistently with the original data. Differences in testing and reporting practices may still affect the comparison.***
+
+***My null hypothesis is that the mean difference in daily incidence rates between Germany and Italy is zero. The alternative hypothesis is that the mean difference is not zero. I selected a two-sided significance level of 0.05. I used a paired t-test because each German observation is matched with an Italian observation from the same reporting date. This accounts for the matching by date, although it does not account for dependence between successive days.***
+
+```{r inferential_stats, fig.width = 9, fig.height = 8}
+germany <- data %>%
+  filter(countriesAndTerritories == "Germany") %>%
+  select(dateRep, Germany = incidence_rate)
+
+italy <- data %>%
+  filter(countriesAndTerritories == "Italy") %>%
+  select(dateRep, Italy = incidence_rate)
+
+# Keep dates with rates available for both countries
+comparison <- inner_join(germany, italy, by = "dateRep") %>%
+  drop_na(Germany, Italy) %>%
+  arrange(dateRep)
+
+ggplot(comparison, aes(x = dateRep)) +
+  geom_line(aes(y = Germany, color = "Germany")) +
+  geom_line(aes(y = Italy, color = "Italy")) +
+  labs(
+    title = "Daily incidence rates: Germany and Italy",
+    x = "Date",
+    y = "Cases per 100,000 people",
+    color = "Country"
+  ) +
+  theme_minimal()
+
+difference <- comparison$Germany - comparison$Italy
+
+# Check whether differences are approximately normally distributed
+qqnorm(difference)
+qqline(difference, col = "red")
+
+# Check for dependence over time
+acf(difference)
+
+t.test(
+  comparison$Germany,
+  comparison$Italy,
+  paired = TRUE,
+  conf.level = 0.95
+)
+
+
+```
+***The graphs show that Germany and Italy both experienced several waves of COVID-19, but their peaks did not always happen at the same time. One detail that stood out was that Italy’s largest incidence peak appeared earlier in 2022 than Germany’s. This shows how comparing averages over the entire period can hide differences in when each country experienced its highest rates.Using a significance level of 0.05, the paired t-test produced a p-value of 0.06323, so I failed to reject the null hypothesis. Germany’s daily incidence rate averaged 3.35 cases per 100,000 people higher than Italy’s, but the 95% confidence interval ranged from −0.19 to 6.89. Since this interval includes zero, the test did not provide sufficient evidence of a difference in mean daily incidence rates. However, the diagnostic plots give me a reason to be cautious. The Q-Q plot shows that the paired differences are not normally distributed, and the autocorrelation plot shows that differences on nearby days are strongly related. There are also noticeable peaks at lags of 7, 14, and 21 observations, suggesting a weekly pattern that could reflect reporting schedules. Because the independence assumption is violated, I would treat the test’s p-value and confidence interval as exploratory rather than draw a firm conclusion that the countries had similar incidence rates. ***
+
+#### 3. Correlation
+  Considering all countries, explore the relationship between incidence rates and fatality rates. At minimum, your work should include the following:
+
+* Visualization(s) showing the distributions of daily incidence and fatality rates, regardless of country. Please note that both country and date should be disregarded here.
+* A short statement identifying the most appropriate correlation coefficient.
+    + For the correlation we're interested in, which correlation coefficient is most appropriate?
+    + Why do you find the correlation coefficient selected to be the most appropriate?
+* The calculated correlation coefficient or coefficient test output; e.g. *cor()* or *cor.test()*.
+  
+```{r correlation, fig.width = 8, fig.height = 8}
+ggplot(data, aes(x = incidence_rate)) +
+  geom_histogram(bins = 50, fill = "blue", color = "white",
+                 na.rm = TRUE) +
+  labs(
+    title = "Distribution of daily incidence rates",
+    x = "New cases per 100,000 people",
+    y = "Number of observations"
+  ) +
+  theme_minimal()
+
+ggplot(data, aes(x = fatality_rate)) +
+  geom_histogram(bins = 50, fill = "pink", color = "white",
+                 na.rm = TRUE) +
+  labs(
+    title = "Distribution of daily fatality rates",
+    x = "New deaths per 100,000 people",
+    y = "Number of observations"
+  ) +
+  theme_minimal()
+
+ggplot(data, aes(x = incidence_rate, y = fatality_rate)) +
+  geom_point(alpha = 0.15, color = "blue", na.rm = TRUE) +
+  labs(
+    title = "Incidence and fatality rates across all countries",
+    x = "New cases per 100,000 people",
+    y = "New deaths per 100,000 people"
+  ) +
+  theme_minimal()
+
+cor(
+  data$incidence_rate,
+  data$fatality_rate,
+  method = "spearman",
+  use = "complete.obs"
+)
+
+
+```
+***I chose Spearman’s rank correlation because both distributions were strongly right-skewed and had some extreme values. Most daily rates were relatively low, with a small number of much larger values stretching out the distributions. Since Spearman’s correlation uses ranks instead of the actual values, those extremes have less influence than they would with Pearson’s correlation. It also does not require a linear relationship or normally distributed variables. Following the assignment instructions, I combined all countries and dates and used only observations with both rates available. The correlation was 0.579, which indicates a moderate positive relationship between daily incidence and fatality rates. In general, observations with higher incidence rates also tended to have higher fatality rates, but there was still considerable variation. This does not mean that 57.9% of cases resulted in death; the coefficient describes how closely the rankings of the two rates move together. Something that caught my attention in the scatterplot was that the highest fatality rate did not occur alongside the highest incidence rate. Some observations with very high incidence rates had relatively low fatality rates. A few extreme points also stretched the axes so much that most observations were crowded into the lower-left corner, making the relationship harder to see from the graph alone. One limitation is that this analysis compares rates reported on the same day. Deaths reported that day may relate to cases reported earlier, so the correlation could miss a delayed relationship. Combining all countries and dates also means that differences between countries and periods of the pandemic are hidden. I would therefore interpret this result as an overall pattern in the available data, rather than assume the same relationship holds for every country or time period. ***
+
+
+#### 4. Regression
+  Here, we will fit a model on data from twenty (20) countries considering total new cases as a function of population, population density and gross domestic product (GDP) per capita. Note that the GDP per capita is given in "purchasing power standard," which considers the costs of goods and services in a country relative to incomes in that country; i.e. we will consider this as appropriately standardized.
+
+Code is given below defining a new data frame, 'model_df,' which provides the total area and standardized GDP per capita for the twenty (20) countries for our model fit. You are responsible for creating a vector of the total new cases across the time frame of the dataset, for each of those countries, and adding that vector to our 'model_df" data frame.
+
+```{r regression_a, fig.width = 8, fig.height = 8}
+
+# The code below creates a new data frame, 'model_df,' that includes the area,
+# GDP per capita, population and population density for the twenty (20)
+# countries of interest. All you should need to do is execute this code, as is.
+
+# You do not need to add code in this chunk. You will need to add code in the
+# 'regression_b,' 'regression_c' and 'regression_d' code chunks.
+
+twenty_countries <- c("Austria", "Belgium", "Bulgaria", "Cyprus", "Denmark",
+                      "Finland", "France", "Germany", "Hungary", "Ireland",
+                      "Latvia", "Lithuania", "Malta", "Norway", "Poland",
+                      "Portugal", "Romania", "Slovakia", "Spain", "Sweden")
+
+sq_km <- c(83858, 30510, 110994, 9251, 44493, 338145, 551695, 357386, 93030,
+           70273, 64589, 65300, 316, 385178, 312685, 88416, 238397, 49036,
+           498511, 450295)
+
+gdp_pps <- c(128, 118, 51, 91, 129, 111, 104, 123, 71, 190, 69, 81, 100, 142,
+             71, 78, 65, 71, 91, 120)
+
+model_df <- data %>%
+  select(c(countriesAndTerritories, popData2020)) %>%
+  filter(countriesAndTerritories %in% twenty_countries) %>%
+  distinct(countriesAndTerritories, .keep_all = TRUE) %>%
+  add_column(sq_km, gdp_pps) %>%
+  mutate(pop_dens = popData2020 / sq_km) %>%
+  rename(country = countriesAndTerritories, pop = popData2020)
+
+```
+
+Next, we need to add one (1) more column to our 'model_df' data frame. Specifically, one that has the total number of new cases for each of the twenty (20) countries. We calculate the total number of new cases by summing all the daily new cases, for each country, across all the days in the dataset.
+
+```{r regression_b}
+### The following code will be removed for students to complete the work themselves.
+
+# Calculate total reported cases for each country
+total_cases <- data %>%
+  filter(countriesAndTerritories %in% twenty_countries) %>%
+  group_by(countriesAndTerritories) %>%
+  summarise(total_cases = sum(cases, na.rm = TRUE)) %>%
+  rename(country = countriesAndTerritories)
+
+# Remove previous totals, then add the totals matched by country
+model_df <- model_df %>%
+  select(-any_of(c("total_cases", "total_cases.x", "total_cases.y"))) %>%
+  left_join(total_cases, by = "country")
+
+# Display the completed data frame
+knitr::kable(model_df, digits = 2)
+
+# Confirm the country order
+identical(as.character(model_df$country), twenty_countries)
+```
+***I checked whether the countries in `model_df` were in the same order as `twenty_countries`. The result was TRUE, confirming that the area and GDP values were aligned with the correct countries. After joining the case totals, I noticed duplicate columns because the totals had already been added. I updated the code to remove existing total-case columns before joining, leaving one `total_cases` column for the regression***
+
+
+Now, we will fit our model using the data in 'model_df.' We are interested in explaining total cases (response) as a function of population (explanatory), population density (explanatory), and GDP (explanatory).
+
+At minimum, your modeling work should including the following:
+
+* A description - either narrative or using R output - of your 'model_df' data frame.
+    + Consider:  what data types are present? What do our rows and columns represent?
+* The *lm()* *summary()* output of your fitted model. As we did in the second Data Analysis Assignment, you can pass your fitted model object - i.e. the output of **lm()** - to *summary()* and get additional details, including R^2, on your model fit.
+* A short statement on the fit of the model.
+    + Which, if any, of our coefficients are statistically significant?
+    + What is the R^2 of our model?
+    + Should we consider a reduced model; i.e. one with fewer parameters?
+
+```{r regression_c}
+# Inspect the data types and summarize the variables
+str(model_df)
+summary(model_df)
+
+# Fit the full model
+case_model <- lm(
+  total_cases ~ pop + pop_dens + gdp_pps,
+  data = model_df
+)
+
+summary(case_model)
+
+# Calculate 95% confidence intervals for the coefficients
+confint(case_model)
+
+# Compare with a simpler model using population alone
+population_model <- lm(total_cases ~ pop, data = model_df)
+
+summary(population_model)
+
+# Test whether density and GDP jointly improve the population-only model
+anova(population_model, case_model)
+
+# Compare how much variation each model explains
+data.frame(
+  Model = c("Population only", "Full model"),
+  R_squared = c(
+    summary(population_model)$r.squared,
+    summary(case_model)$r.squared
+  ),
+  Adjusted_R_squared = c(
+    summary(population_model)$adj.r.squared,
+    summary(case_model)$adj.r.squared
+  )
+)
+
+# Label observations by country in the diagnostic plots
+case_model_labels <- case_model
+case_model_labels$model <- as.data.frame(case_model_labels$model)
+rownames(case_model_labels$model) <- as.character(model_df$country)
+
+# Display the four standard regression diagnostic plots
+par(mfrow = c(2, 2))
+plot(case_model_labels)
+par(mfrow = c(1, 1))
+
+par(mfrow = c(2, 2))
+plot(population_model)
+par(mfrow = c(1, 1))
+
+summary(case_model)
+```
+***I started by checking the structure and summary of model_df to make sure the variables were ready for the regression. The dataset contains twenty rows and six columns, with each row representing one country. Country is stored as a factor, population and total cases are integers, and area, GDP, and population density are numeric. I used total reported cases as the response variable and population, population density, and GDP per capita as the explanatory variables. Area was already used to calculate population density, so it was not included as a separate predictor. After fitting the full model, I looked at the coefficient estimates and their p-values. Population was the only statistically significant predictor at the 0.05 level, with a p-value of 2.71 × 10⁻⁹. Holding density and GDP constant, an additional one million residents was associated with approximately 426,800 more reported cases over the study period. Population density and GDP were not statistically significant, with p-values of 0.790 and 0.279. This does not mean they are unrelated to COVID-19 cases, only that this model did not provide enough evidence of their separate contributions after accounting for the other predictors. I added 95% confidence intervals to show the uncertainty around the estimates rather than relying only on p-values. For population, the interval corresponds to approximately 350,000 to 503,700 additional reported cases per one million additional residents, holding the other predictors constant. The intervals for density and GDP both included zero, which agrees with their nonsignificant p-values. The full model had an R² of 0.8982, explaining about 89.8% of the variation in total reported cases across the twenty countries. I then fitted a population-only model to see how much of that fit came from population alone. Its R² was 0.8896, meaning that removing density and GDP reduced the explained variation by less than one percentage point. I also compared adjusted R² because it accounts for the number of predictors. The population-only model had a slightly higher adjusted R² of 0.8835, compared with 0.8791 for the full model. To go beyond comparing R² values, I added an ANOVA comparison of the two models. This tests whether density and GDP together improve the fit after population is already included. The p-value was 0.5242, so there was not sufficient evidence of an improvement at the 0.05 level. Taken together, these results support considering the population-only model as a simpler way to describe the data. I also added diagnostic plots because a high R² does not tell us whether the model’s assumptions are reasonable. Both models showed some curvature in the residuals, uneven residual spread, and departures from the Q-Q reference line in the tails. These patterns raise concerns about the linear form, constant variance, and normality assumptions. The simpler model therefore retained almost the same explanatory power, but it did not solve those underlying issues. With only twenty observations, I would interpret the p-values and confidence intervals cautiously. One detail that caught my attention was France, observation 7, which had considerably more reported cases than either model predicted. Poland and Spain, observations 15 and 19, had fewer cases than predicted. Malta also stood out in the full model because its unusually high population density gave it very high leverage. These observations help explain why I included the diagnostics: the models capture the broad relationship between population and total cases, but still miss important differences between individual countries.***
+
+The last thing we will do is use our model to predict the  total new cases of two (2) countries not included in our model fit. At minimum, your work should include:
+
+* The predicted total new cases for both countries.
+* The actual total new cases for both countries.
+* A short statement on the performance of the model in these two (2) cases.
+    + Compare the new predictions to those made on the fitted dataset. You may compare the predicted values or the residuals.
+  
+```{r regression_d}
+
+# The code below defines our 'newdata' data frame for applying our model to the
+# population, population density and GDP per capita for two (2). Please execute
+# the code as given.
+
+newdata <- data.frame(country = c("Luxembourg", "Netherlands"),
+                      pop = c(626108, 17407585),
+                      gdp_pps = c(261, 130),
+                      pop_dens = c(626108, 17407585) / c(2586, 41540))
+
+# Add code here returning the actual  total cases from our dataset for the
+# Netherlands and Luxembourg.
+actual_cases <- data %>%
+  filter(countriesAndTerritories %in% newdata$country) %>%
+  group_by(countriesAndTerritories) %>%
+  summarise(actual_cases = sum(cases, na.rm = TRUE)) %>%
+  rename(country = countriesAndTerritories)
+
+newdata <- left_join(newdata, actual_cases, by = "country")
+
+
+# Add code here returning the total cases for the Netherlands and Luxembourg
+# predicted by our model.
+newdata$predicted_cases <- predict(case_model, newdata)
+
+# Calculate actual minus predicted cases
+newdata$residual <- newdata$actual_cases - newdata$predicted_cases
+
+# Display actual totals, predictions, and residuals
+knitr::kable(
+  newdata[, c("country", "actual_cases", "predicted_cases", "residual")],
+  digits = 0
+)
+
+# Compare average absolute errors for fitted and new countries
+data.frame(
+  Group = c("20 fitted countries", "2 new countries"),
+  Mean_absolute_error = c(
+    mean(abs(residuals(case_model))),
+    mean(abs(newdata$residual))
+  )
+)
+
+```
+
+***Although the population-only model was a reasonable simpler alternative, I used the original three-predictor model for this prediction exercise to evaluate the model specified in the assignment.I also calculated residuals and mean absolute error to see how these predictions compared with the model’s fit to the original twenty countries. For Luxembourg, the model predicted 3,953,237 cases, approximately 13.1 times the actual total of 301,031. It therefore overpredicted by 3,652,206 cases. The Netherlands prediction was much closer: the model predicted 7,522,800 cases compared with 8,494,705 reported cases, an underprediction of 971,905 cases, or about 11.4%. One detail that helps explain the difficulty with Luxembourg is its GDP value of 261, which exceeds the training data’s range of 51 to 190. The model was therefore extrapolating beyond the GDP values it had been fitted on. Its positive GDP coefficient contributed to the large prediction, even though that coefficient was not statistically significant. This illustrates why predictions outside the training range deserve particular caution. The mean absolute error was approximately 2,312,056 cases for the two new countries, compared with 2,179,361 cases for the twenty fitted countries. Although these averages were fairly similar, they hide an important difference: the prediction was reasonably close for the Netherlands but very poor for Luxembourg relative to its actual total. The fitted-country errors also come from the same data used to build the model, so they are not an independent test of its performance. These results make me cautious about using the model for predictions, despite its high R². Testing only two new countries is not enough to judge its overall accuracy, but Luxembourg shows that a model that explains much of the variation in the fitted data can still produce a poor prediction for an individual country.***
+
+
+
+
+
+
+

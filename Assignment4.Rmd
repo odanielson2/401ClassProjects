@@ -1,0 +1,246 @@
+---
+title: 'Assignment 4 — Abalone Case Study'
+author: "Danielson, Olivia"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')`"
+assignment_points: 30
+output:
+  html_document: default
+params:
+  show_code: true
+---
+
+```{r setup, include=FALSE}
+# DO NOT ADD OR REVISE CODE HERE
+knitr::opts_chunk$set(echo = params$show_code, eval = TRUE, error = TRUE)
+# Packages these questions need. Loaded here so the code you write
+# below can use them -- you do not need to load them yourself.
+library(ggplot2)
+library(gridExtra)
+library(knitr)
+```
+
+```{r submission_header, echo = FALSE, results = 'asis'}
+.submission_author <- rmarkdown::metadata$author
+if (is.null(.submission_author)) .submission_author <- ""
+.submission_author <- trimws(as.character(.submission_author))
+if (!length(.submission_author) || !nzchar(.submission_author) || tolower(.submission_author) == "lastname, firstname")
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AUTHOR MISSING: replace <code>lastName, firstName</code> in the YAML before submitting.</div>\n\n')
+# Built in two pieces so this line itself cannot satisfy the search below.
+.ai_placeholder <- paste0("(Enter your AI-use disclosure", " here.)")
+.ai_src <- tryCatch(readLines(knitr::current_input(), warn = FALSE),
+                    error = function(e) character())
+if (length(.ai_src) && any(grepl(.ai_placeholder, .ai_src, fixed = TRUE)))
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AI-USE DISCLOSURE MISSING: write your statement in the AI-use disclosure section before submitting. If you used no AI tool, say exactly that.</div>\n\n')
+cat(sprintf("**Render environment:** %s; platform: %s\n\n", R.version.string, R.version$platform))
+```
+
+Run `source("knit_both.R")` to create the HTML files. Submit the completed `.Rmd` and the knitted `.html` for grading. Use your browser’s **Print → Save as PDF** for printable copies.
+
+
+
+
+```{r abalone_state, include = FALSE}
+if (!file.exists("abalones.csv")) {
+  stop("abalones.csv was not found in this folder.\n",
+       "  Download abalones.csv from the course site and save it in the SAME folder\n",
+       "  as this .Rmd file, then knit again.\n",
+       "  This folder is: ", getwd(), call. = FALSE)
+}
+mydata <- read.csv("abalones.csv", sep = ",", stringsAsFactors = TRUE)
+mydata$VOLUME <- mydata$LENGTH * mydata$DIAM * mydata$HEIGHT
+mydata$RATIO <- mydata$SHUCK / mydata$VOLUME
+```
+
+## Abalone Case Study - Week 4 
+
+
+
+***### Section 4: (Total of 7 points) Getting insights about possible predictors.***
+
+(4)(a) (3 points) With "mydata," display side-by-side boxplots for VOLUME and WHOLE, each differentiated by CLASS There should be five boxes for VOLUME and five for WHOLE. Also, display side-by-side scatterplots: VOLUME and WHOLE versus RINGS. Present these four figures in one graphic: the boxplots in one row and the scatterplots in a second row. Base R or ggplot2 may be used.
+
+```{r Part_4a}
+old_par <- par(mfrow = c(2, 2),
+               mar = c(4, 4, 3, 1),
+               cex.main = 0.9)
+
+pastel_colors <- c("#CDB4DB", "#BDE0FE", "#B7E4C7",
+                   "#FFD6A5", "#FFCAD4")
+
+boxplot(VOLUME ~ CLASS, data = mydata,
+        col = pastel_colors,
+        main = "Volume by Class",
+        xlab = "Class",
+        ylab = "Volume")
+
+boxplot(WHOLE ~ CLASS, data = mydata,
+        col = pastel_colors,
+        main = "Whole Weight by Class",
+        xlab = "Class",
+        ylab = "Whole Weight")
+
+plot(mydata$RINGS, mydata$VOLUME,
+     pch = 19, col = "#9B86BD", cex = 0.6,
+     main = "Volume versus Rings",
+     xlab = "Number of Rings",
+     ylab = "Volume")
+
+plot(mydata$RINGS, mydata$WHOLE,
+     pch = 19, col = "#6B9DBB", cex = 0.6,
+     main = "Whole Weight versus Rings",
+     xlab = "Number of Rings",
+     ylab = "Whole Weight")
+
+```
+
+**Essay Question (4 points) How well do you think these variables would perform as predictors of age? Explain.**
+
+***Answer: I think both VOLUME and WHOLE would provide some information about age, although it would be hard to pin point an exact age on its own. Both do increase with the amount of ring counts, and there is a big spike with younger ones. Also the medians rise from A1 to A4 with some overlap in A3 through A5. A5 there is a dip though from A4. Looking at the scatter plots, there are abalones with similar volumes or weights but they have different ring counts. Because of this, the variables can help with younger and smaller abalones from older and larger ones, thought it wouldn't be as helpful at distinguishing amoungst older ages. A lot of their patters are similar, so just looking at the plots alone, one could not establish which is the better predictor. ***
+
+-----
+
+
+
+***### Section 5: (Total of 12 points) Getting insights regarding different groups in the data.***
+
+(5)(a) (2 points) Use *aggregate()* with "mydata" to compute the mean values of VOLUME, SHUCK and RATIO for each combination of SEX and CLASS. Then, using *matrix()*, create matrices of the mean values. Using the "dimnames" argument within *matrix()* or the *rownames()* and *colnames()* functions on the matrices, label the rows by SEX and columns by CLASS. Present the three matrices (Kabacoff Section 5.6.2, p. 110-111). The *kable()* function is useful for this purpose. You do not need to be concerned with the number of digits presented.
+```{r Part_5a}
+group_means <- aggregate(
+  cbind(VOLUME, SHUCK, RATIO) ~ SEX + CLASS,
+  data = mydata,
+  FUN = mean
+)
+
+sex_order <- c("F", "I", "M")
+class_order <- c("A1", "A2", "A3", "A4", "A5")
+
+group_means <- group_means[
+  order(match(group_means$CLASS, class_order),
+        match(group_means$SEX, sex_order)),
+]
+
+volume_matrix <- matrix(
+  group_means$VOLUME,
+  nrow = 3, ncol = 5,
+  dimnames = list(sex_order, class_order)
+)
+
+shuck_matrix <- matrix(
+  group_means$SHUCK,
+  nrow = 3, ncol = 5,
+  dimnames = list(sex_order, class_order)
+)
+
+ratio_matrix <- matrix(
+  group_means$RATIO,
+  nrow = 3, ncol = 5,
+  dimnames = list(sex_order, class_order)
+)
+
+knitr::kable(volume_matrix, caption = "Mean VOLUME by SEX and CLASS")
+knitr::kable(shuck_matrix, caption = "Mean SHUCK by SEX and CLASS")
+knitr::kable(ratio_matrix, caption = "Mean RATIO by SEX and CLASS")
+```
+(5)(b) (3 points) Present three graphs. Each graph should include three lines, one for each sex. The first should show mean RATIO versus CLASS; the second, mean VOLUME versus CLASS; the third, mean SHUCK versus CLASS. This may be done with the 'base R' *interaction.plot()* function or with ggplot2 using *grid.arrange()*.
+```{r Part_5b, fig.width = 9, fig.height=4}
+old_par <- par(mfrow = c(1, 3),
+               mar = c(4, 4, 3, 1),
+               cex = 0.8)
+
+sex_colors <- c("#9B86BD", "#D58FA5", "#6B9DBB")
+
+interaction.plot(mydata$CLASS, mydata$SEX, mydata$RATIO,
+                 fun = mean, type = "b",
+                 col = sex_colors, lty = 1, pch = c(16, 17, 15),
+                 main = "Mean Ratio by Class",
+                 xlab = "Class", ylab = "Mean RATIO",
+                 trace.label = "Sex", fixed = TRUE)
+
+interaction.plot(mydata$CLASS, mydata$SEX, mydata$VOLUME,
+                 fun = mean, type = "b",
+                 col = sex_colors, lty = 1, pch = c(16, 17, 15),
+                 main = "Mean Volume by Class",
+                 xlab = "Class", ylab = "Mean VOLUME",
+                 trace.label = "Sex", fixed = TRUE)
+
+interaction.plot(mydata$CLASS, mydata$SEX, mydata$SHUCK,
+                 fun = mean, type = "b",
+                 col = sex_colors, lty = 1, pch = c(16, 17, 15),
+                 main = "Mean Shucked Weight by Class",
+                 xlab = "Class", ylab = "Mean SHUCK",
+                 trace.label = "Sex", fixed = TRUE)
+
+par(old_par)
+```
+
+**Essay Question (2 points): What questions do these plots raise? Consider aging and sex differences.**
+
+***Answer: Some questions about aging and sex differences that these plots raised: Why does mean RATIO usually decrease in older classes? Does meat weight become smaller relative to body volume as abalones age? Why does mean SHUCK peak at A4 and decrease at A5 for all three groups? Could this reflect differences in body condition, or differences in the sampled abalones? Why do females have greater mean VOLUME and SHUCK than males within every class, yet similar RATIO values? Why are individuals labelled infants present in A4 and A5? How closely does ring-based age correspond to maturity? How much do unequal group sizes affect these means? Does the relationship between age class and size differ by sex? Why do infants have the highest mean RATIO in A1 but the lowest in A2–A5? Could this reflect differences in development or group composition? Are the differences between groups statistically meaningful? These plots show means but not variability or uncertainty. Could diet, habitat, or reproductive condition help explain the patterns? Would RATIO predict age better than VOLUME or SHUCK? ***
+
+5(c) (3 points) Present four boxplots using *par(mfrow = c(2, 2))* or *grid.arrange()*. The first line should show VOLUME by RINGS for the infants and, separately, for the adult; factor levels "M" and "F," combined. The second line should show WHOLE by RINGS for the infants and, separately, for the adults. Since the data are sparse beyond 15 rings, limit the displays to less than 16 rings. One way to accomplish this is to generate a new data set using subset() to select RINGS < 16. Use ylim = c(0, 1100) for VOLUME and ylim = c(0, 400) for WHOLE. If you wish to reorder the displays for presentation purposes or use ggplot2 go ahead.
+```{r Part_5c}
+under16 <- subset(mydata, RINGS < 16)
+
+infants <- subset(under16, SEX == "I")
+adults <- subset(under16, SEX %in% c("M", "F"))
+
+old_par <- par(mfrow = c(2, 2),
+               mar = c(4, 4, 3, 1),
+               cex.main = 0.9)
+
+boxplot(VOLUME ~ RINGS, data = infants,
+        col = "#FFCAD4",
+        main = "Infant Volume by Rings",
+        xlab = "Number of Rings", ylab = "Volume",
+        ylim = c(0, 1100))
+
+boxplot(VOLUME ~ RINGS, data = adults,
+        col = "#BDE0FE",
+        main = "Adult Volume by Rings",
+        xlab = "Number of Rings", ylab = "Volume",
+        ylim = c(0, 1100))
+
+boxplot(WHOLE ~ RINGS, data = infants,
+        col = "#FFCAD4",
+        main = "Infant Whole Weight by Rings",
+        xlab = "Number of Rings", ylab = "Whole Weight",
+        ylim = c(0, 400))
+
+boxplot(WHOLE ~ RINGS, data = adults,
+        col = "#BDE0FE",
+        main = "Adult Whole Weight by Rings",
+        xlab = "Number of Rings", ylab = "Whole Weight",
+        ylim = c(0, 400))
+
+```
+```
+
+**Essay Question (2 points): What do these displays suggest about abalone growth? Also, compare the infant and adult displays. What differences stand out?**
+
+***Answer: The displays suggest that abalone volume and whole weight usually increase with ring count, especially through 10-12 rings. Outside of this, the medians either level off or decline, instead of increase. This shows that growht is not constant acrosse all ages. These pltos compare different individuals, so it can't prove individual abalones shrink as they age. Looking at the same ring count (10-12), adults generally have greater volume and whole weight than infants. Adults have more variability because looking at the box and whisker plots, they have wider boxes and longer whiskers, especially the higher the ring counts are. There is overlap with both groups when looking at ring counts that are next to each other, showing that just age does not necessarily determine size. Because there are both infants and adults at some ring sizes, maturity is not soley determined by age. ***
+
+-----
+
+***Section 6: (Total of 11 points) Conclusions from the Exploratory Data Analysis (EDA).***
+
+**Conclusions**
+
+**Essay Question 1) (5 points) Based solely on these data, what are plausible statistical reasons that explain the failure of the original study? Consider to what extent physical measurements may be used for age prediction.**
+
+***Answer: One reason could be that physicial measurements do not uniquely identify age. If abalones have similar volumes and weights, they could still have very different ring counts and also we saw that the age classes overlap a lot. Size usually does increase with younger abalones, though it does level off at the higher ring counts. This causes problems and makes it harder to distinguish between older ages. What could also complicate a single prediction model are all the differences between infants, males, and females. Physical measurements are very related to one another so if there are a lot, then there might not be as much new information, but if there isn't enough observations at the higher ring counts, it could affect older abalones less reliable. Physical measurements could help distinguish younger from older abalones, but not precise age predictions. . ***
+
+**Essay Question 2) (3 points) Do not refer to the abalone data or study. If you were presented with an overall histogram and summary statistics from a sample of some population or phenomenon and no other information, what questions might you ask before accepting them as representative of the sampled population or phenomenon?**
+
+***Answer: Some questions I would ask would be how was the sample selected, is the sample large and varied enough, who or what was excluded, how were the measurements collected, does combbining groups get rid of important differences, are any of the observations independent, are any values changed or removed, when and where was the data collected, and how was the histogram constructed and how uncertain are the estimates?***
+
+**Essay Question 3) (3 points) Do not refer to the abalone data or study. What do you see as difficulties analyzing data derived from observational studies? Can causality be determined? What might be learned from such studies?**
+
+***Answer: Observational studies can be difficult to analyze because researchers watch what happens without controlling the conditions. Other factors may explain a relationship, and the people or situations studied may not represent the wider population. This means that finding a connection between two things does not soley prove  one causes the other. Still, these studies can help us spot patterns, make predictions, and identify questions worth exploring further. ***
+
+## AI-use disclosure
+
+State which AI tool(s), if any, you used; identify the assignment item(s) on which you used each tool; and explain what the tool contributed and what you changed, checked, or verified yourself.
+
+If you did not use an AI tool, write exactly: `None — I did not use an AI tool on this assignment.`
+
+**Your statement:** (I used google to help me figure out how to knit matrix together)

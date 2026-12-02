@@ -1,0 +1,155 @@
+---
+title: 'Assignment 2 — Abalone Case Study'
+author: "lastName, firstName"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')`"
+assignment_points: 30
+output:
+  html_document: default
+params:
+  show_code: true
+---
+
+## Abalone Case Study - Week 2 
+
+```{r setup, include=FALSE}
+# DO NOT ADD OR REVISE CODE HERE
+knitr::opts_chunk$set(echo = params$show_code, eval = TRUE, error = TRUE)
+# Packages these questions need. Loaded here so the code you write
+# below can use them -- you do not need to load them yourself.
+library(knitr)
+```
+
+```{r submission_header, echo = FALSE, results = 'asis'}
+.submission_author <- rmarkdown::metadata$author
+if (is.null(.submission_author)) .submission_author <- ""
+.submission_author <- trimws(as.character(.submission_author))
+if (!length(.submission_author) || !nzchar(.submission_author) || tolower(.submission_author) == "lastname, firstname")
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AUTHOR MISSING: replace <code>lastName, firstName</code> in the YAML before submitting.</div>\n\n')
+# Built in two pieces so this line itself cannot satisfy the search below.
+.ai_placeholder <- paste0("(Enter your AI-use disclosure", " here.)")
+.ai_src <- tryCatch(readLines(knitr::current_input(), warn = FALSE),
+                    error = function(e) character())
+if (length(.ai_src) && any(grepl(.ai_placeholder, .ai_src, fixed = TRUE)))
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AI-USE DISCLOSURE MISSING: write your statement in the AI-use disclosure section before submitting. If you used no AI tool, say exactly that.</div>\n\n')
+cat(sprintf("**Render environment:** %s; platform: %s\n\n", R.version.string, R.version$platform))
+```
+
+Run `source("knit_both.R")` to create the HTML files. Submit the completed `.Rmd` and the knitted `.html` for grading. Use your browser’s **Print → Save as PDF** for printable copies.
+
+
+
+```{r abalone_state, include = FALSE}
+if (!file.exists("abalones.csv")) {
+  stop("abalones.csv was not found in this folder.\n",
+       "  Download abalones.csv from the course site and save it in the SAME folder\n",
+       "  as this .Rmd file, then knit again.\n",
+       "  This folder is: ", getwd(), call. = FALSE)
+}
+mydata <- read.csv("abalones.csv", sep = ",", stringsAsFactors = TRUE)
+mydata$VOLUME <- mydata$LENGTH * mydata$DIAM * mydata$HEIGHT
+mydata$RATIO <- mydata$SHUCK / mydata$VOLUME
+set.seed(123)
+work <- mydata[sample(seq_len(nrow(mydata)), 200), ]
+```
+
+This assignment can be completed directly from abalones.csv; no Assignment 1 output is loaded. Append the following to your Assignment1 and save everything into a new RMD that you should call Project. Work on this and submit it for Week 2.
+
+---
+
+
+***##### Section 3:  (Total of 5 points)  Getting insights about the data using graphs.***
+
+(a)	(1 point) Consider the table of counts using SEX and CLASS, you created above. Add margins to this table (Hint: There should be 15 cells in this table plus the marginal totals. Apply *table()* first, then pass the table object to *addmargins()* (Kabacoff Section 7.2 pages 144-147)).  Lastly, present a barplot of these data; ignoring the marginal totals. 
+
+```{r Part_3a}
+
+```
+
+**Essay Question (2 points):  Discuss the sex distribution of abalones.  What stands out about the distribution of abalones by CLASS?**
+
+***Answer: (Enter your answer here.)***
+
+(b)	(1 point) Using "work", construct a scatterplot matrix of variables 2-6 with *plot(work[, 2:6])* (these are the continuous variables excluding VOLUME and RATIO). The sample "work" will not be used in the remainder of the assignment.
+
+```{r Part_3b}
+
+```
+
+**Essay Question (1 point): Discuss the relationships among the variables in your matrix. What information, if any, does the matrix provide?**
+
+***Answer: (Enter your answer here.)***
+
+***##### Section 4: (Total of 13 points) Summarizing the data using graphics.***
+
+
+(a)  (1 point) Use "mydata" to plot WHOLE versus VOLUME. Color code data points by CLASS.
+
+```{r Part_4a}
+
+```
+
+(b)	(1 point) Use "mydata" to plot a histogram of SHUCK and a histogram of WHOLE. Present the two histograms in parallel, the one next to the other and ensure that the y-axis units of the two histograms are the same so you can compare the results. Use title, legend, labels for the axis and different colors. 
+
+```{r Part_4b}
+
+```
+
+(c)	(2 points) Use "mydata" to plot a boxplot of SHUCK and a boxplot of WHOLE. Present the two boxplots in parallel, the one next to the other, and ensure that the y-axis units of the two boxplots are the same so you can compare the results. Use title, legend, labels for the axis, and different colors. 
+
+```{r Part_4c}
+
+```
+
+(d)	(2 points) Now, plot parallel vertical boxplots of SHUCK by SEX. You should have three boxplots in one graph. Change the colors, titles, legends etc…
+
+```{r Part_4d}
+
+```
+
+(e)	(2 points) And finally plot parallel vertical boxplots of SHUCK by CLASS. You should have five boxplots in one graph. Change the colors, titles, legends etc…
+
+```{r Part_4e}
+
+```
+
+(f)	(3 points) Now, let’s compare SHUCK and WHOLE. Use "mydata" to plot SHUCK versus WHOLE with WHOLE on the horizontal axis. Color code data points by CLASS. As an aid to interpretation, determine the maximum value of the ratio of SHUCK to WHOLE.  Add to the chart a straight line with zero intercept using this maximum value as the slope of the line. If you are using the 'base R' *plot()* function, you may use *abline()* to add this line to the plot. Use *help(abline)* in R to determine the coding for the slope and intercept arguments in the functions. If you are using ggplot2 for visualizations, *geom_abline()* should be used.
+
+```{r Part_4f}
+
+```
+
+**Essay Question (2 points):  By now, you have enough data to review the relation of SHUCK and WHOLE and the dispersion of data. How does the variability in the last plot differ from the plot in (2a)?  Compare the two displays.  Keep in mind that SHUCK is a part of WHOLE.  Consider the location of the different age classes.**
+
+***Answer: (Enter your answer here.)***
+
+***### Section 5: (Total of 12 points) Getting insights about the data using graphs.***
+
+(a)	(4 points) Use "mydata" to create a multi-figured plot with histograms, boxplots and Q-Q plots of RATIO differentiated by sex. This can be done using *par(mfrow = c(3,3))* and base R or *grid.arrange()* and ggplot2. The first row would show the histograms, the second row the boxplots and the third row the Q-Q plots. Be sure these displays are legible.  
+
+```{r Part_5a}
+
+```
+
+**Essay Question (2 points): Compare the displays.  How do the distributions compare to normality? Take into account the criteria discussed in the sync sessions to evaluate non-normality.**
+
+***Answer: (Enter your answer here.)***
+
+(b)	(2 points) The boxplots in (3)(a) indicate that there are outlying RATIOs for each sex. *boxplot.stats()* can be used to identify outlying values of a vector. 
+
+```{r Part_5b}
+
+```
+
+(c)	(4 points) Present the abalones with these outlying RATIO values along with their associated variables in "mydata". Display the observations by passing a data frame to the kable() function. Basically, we want to output those rows of "mydata" with an outlying RATIO, but we want to determine outliers looking separately at infants, females and males.
+
+```{r Part_5c}
+
+```
+
+## AI-use disclosure
+
+State which AI tool(s), if any, you used; identify the assignment item(s) on which you used each tool; and explain what the tool contributed and what you changed, checked, or verified yourself.
+
+If you did not use an AI tool, write exactly: `None — I did not use an AI tool on this assignment.`
+
+**Your statement:** (Enter your AI-use disclosure here.)

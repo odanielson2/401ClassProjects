@@ -1,0 +1,268 @@
+---
+title: 'Assignment 3 — Data Analysis (Probability)'
+author: "Danielson, Olivia"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')`"
+assignment_points: 30
+output:
+  html_document: default
+params:
+  show_code: true
+---
+
+## Data Analysis (Probability) - Week 3
+
+```{r setup, include=FALSE}
+# DO NOT ADD OR REVISE CODE HERE
+knitr::opts_chunk$set(echo = params$show_code, eval = TRUE, error = TRUE)
+```
+
+```{r submission_header, echo = FALSE, results = 'asis'}
+.submission_author <- rmarkdown::metadata$author
+if (is.null(.submission_author)) .submission_author <- ""
+.submission_author <- trimws(as.character(.submission_author))
+if (!length(.submission_author) || !nzchar(.submission_author) || tolower(.submission_author) == "lastname, firstname")
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AUTHOR MISSING: replace <code>lastName, firstName</code> in the YAML before submitting.</div>\n\n')
+# Built in two pieces so this line itself cannot satisfy the search below.
+.ai_placeholder <- paste0("(Enter your AI-use disclosure", " here.)")
+.ai_src <- tryCatch(readLines(knitr::current_input(), warn = FALSE),
+                    error = function(e) character())
+if (length(.ai_src) && any(grepl(.ai_placeholder, .ai_src, fixed = TRUE)))
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AI-USE DISCLOSURE MISSING: write your statement in the AI-use disclosure section before submitting. If you used no AI tool, say exactly that.</div>\n\n')
+cat(sprintf("**Render environment:** %s; platform: %s\n\n", R.version.string, R.version$platform))
+```
+
+
+Run `source("knit_both.R")` to create the HTML files. Submit the completed `.Rmd` and the knitted `.html` for grading. Use your browser’s **Print → Save as PDF** for printable copies.
+
+### Instructions
+
+R markdown is a plain-text file format for integrating text and R code, and creating transparent, reproducible and interactive reports. An R markdown file (.Rmd) contains metadata, markdown and R code "chunks", and can be "knit" into numerous output types. Answer the test questions by adding R code to the fenced code areas below each item. Submit the completed `.Rmd` and the knitted `.html`; the HTML includes your R code and its output.
+
+**Before proceeding, look to the top of the .Rmd for the YAML metadata block. Change *author* to your name using the format `lastName, firstName`; leave the assignment title unchanged.**
+
+If you encounter issues knitting the .html, please send an email via Canvas to your TA.
+
+Each code chunk is delineated by six (6) backticks; three (3) at the start and three (3) at the end. After the opening ticks, arguments are passed to the code chunk and in curly brackets. **Please do not add or remove backticks, or modify the arguments or values inside the curly brackets**.
+
+Depending on the problem, grading will be based on: 1) the correct result, 2) coding efficiency and 3) graphical presentation features (labeling, colors, size, legibility, etc). I will be looking for well-rendered displays.  In the "knit" document, only those results specified in the problem statements should be displayed. For example, do not output - i.e. send to the Console - the contents of vectors or data frames unless requested by the problem.  You should be able to display each solution in fewer than ten lines of code.
+
+**Submit the completed `.Rmd` and the knitted `.html` for grading.**
+
+#### Please delete the Instructions shown above prior to submitting your `.Rmd` and `.html` files.
+
+-----
+
+### Questions start here ##########################
+
+##### Section 1: (Total of 15 points) ##################################
+
+##### (1) R has probability functions available for use (Kabacoff, Section 5.2.3). Using one distribution to approximate another is not uncommon.
+
+(1)(a) (6 points) The Poisson distribution may be used to approximate the binomial distribution if n > 20 and np < 7. Estimate the following binomial probabilities using *dpois()* or *ppois()* with probability p = 0.05, and n = 100. Then, estimate the same probabilities using *dbinom()* or *pbinom()*.  Show the numerical results of your calculations.
+
+(i) The probability of exactly 0 successes.
+
+```{r Part_1ai}
+dpois(0, lambda = 5)
+dbinom(0, size = 100, prob = 0.05)
+
+```
+
+(ii) The probability of fewer than 7 successes. Please note the following, taken from the Binomial Distribution R Documentation page, regarding the "lower.tail" argument:
+
+lower.tail	logical; if TRUE (default), probabilities are P[X <= x], otherwise, P[X > x].
+
+```{r Part_1aii}
+ppois(6, lambda = 5, lower.tail = TRUE)
+pbinom(6, size = 100, prob = 0.05, lower.tail = TRUE)
+
+```
+
+The binomial may also be approximated via the normal distribution. Estimate the following binomial probabilities using *dnorm()* or *pnorm()*, this time with probability p = 0.2 and n = 100. Then, calculate the same probabilities using *dbinom()* and *pbinom()*. Use continuity correction. Show the numerical results of your calculations.
+
+(iii) The probability of exactly 25 successes.
+
+```{r Part_1aiii}
+pnorm(25.5, mean = 20, sd = 4) -
+  pnorm(24.5, mean = 20, sd = 4)
+
+dbinom(25, size = 100, prob = 0.2)
+
+```
+
+(iv) The probability of fewer than 25 successes. Please note the following, taken from the Normal Distribution R Documentation page, regarding the "lower.tail" argument:
+
+lower.tail	logical; if TRUE (default), probabilities are P[X <= x], otherwise, P[X > x].
+
+```{r Part_1aiv}
+pnorm(24.5, mean = 20, sd = 4, lower.tail = TRUE)
+pbinom(24, size = 100, prob = 0.2, lower.tail = TRUE)
+
+```
+
+(1)(b) (3 points) Generate side-by-side barplots using *par(mfrow = c(1,2))* or *grid.arrange()*. The left barplot will show Poisson probabilities for outcomes ranging from 0 to 10. The right barplot will show binomial probabilities for outcomes ranging from 0 to 10. Use p = 0.1 and n = 100. Title each plot, present it in color, and assign names to the bars; i.e. x-axis value labels.
+
+```{r Part_1b}
+outcomes <- 0:10
+
+poisson_probs <- dpois(outcomes, lambda = 10)
+binomial_probs <- dbinom(outcomes, size = 100, prob = 0.1)
+
+par(mfrow = c(1, 2))
+
+barplot(poisson_probs,
+        names.arg = outcomes,
+        col = "#CDB4DB",
+        main = "Poisson Probabilities",
+        xlab = "Number of Successes",
+        ylab = "Probability",
+        ylim = c(0, 0.15))
+
+barplot(binomial_probs,
+        names.arg = outcomes,
+        col = "#BDE0FE",
+        main = "Binomial Probabilities",
+        xlab = "Number of Successes",
+        ylab = "Probability",
+        ylim = c(0, 0.15))
+
+par(mfrow = c(1, 1))
+
+```
+
+(1)(c) (6 points) For this problem, refer to Section 5.2 of Business Statistics. A discrete random variable has outcomes: 0, 1, 2, 3, 4, 5, 6. The corresponding probabilities in sequence are: 0.214, 0.230, 0.240, 0.182, 0.130, 0.003, 0.001. In other words, the probability of obtaining "0" is 0.214.  
+
+(i)  Calculate the expected value and variance for this distribution using the general formula for mean and variance of a discrete distribution. To do this, you will need to use integer values from 0 to 6 as outcomes along with the corresponding probabilities. Round your answer to 1 decimal place. 
+
+```{r Part_1ci}
+outcomes <- 0:6
+probs <- c(0.214, 0.230, 0.240, 0.182, 0.130, 0.003, 0.001)
+
+expected_value <- sum(outcomes * probs)
+
+variance <- sum((outcomes - expected_value)^2 * probs)
+round(expected_value, 1)
+round(variance, 1)
+
+```
+
+(ii) Use the *cumsum()* function and plot the cumulative probabilities versus the corresponding outcomes. Determine the median for this distribution and show it on the plot. Note that there are methods for interpolating a median. However, we can identify an appropriate median from the outcomes 0 through 6 that satisfies the definition. A stair-step plot of cumulative probability as a function of outcome may be helpful.
+
+```{r Part_1cii}
+outcomes <- 0:6
+probs <- c(0.214, 0.230, 0.240, 0.182, 0.130, 0.003, 0.001)
+
+cumulative_probs <- cumsum(probs)
+median_value <- outcomes[which(cumulative_probs >= 0.5)[1]]
+
+data.frame(outcomes, cumulative_probs)
+median_value
+old_par <- par(mar = c(5, 4, 4, 11))
+
+plot(outcomes, cumulative_probs,
+     type = "s",
+     col = "#9B86BD", lwd = 2,
+     main = "Cumulative Probability Distribution",
+     xlab = "Outcome",
+     ylab = "Cumulative Probability",
+     ylim = c(0, 1),
+     xaxt = "n")
+
+axis(1, at = outcomes)
+points(outcomes, cumulative_probs,
+       pch = 19, col = "#9B86BD")
+
+abline(h = 0.5, col = "gray50", lty = 2)
+abline(v = median_value, col = "#D58FA5", lty = 2)
+
+legend(x = par("usr")[2] + 0.2,
+       y = 0.9,
+       xjust = 0,
+       legend = c("Cumulative probability",
+                  "50% probability",
+                  "Median = 2"),
+       col = c("#9B86BD", "gray50", "#D58FA5"),
+       lty = c(1, 2, 2),
+       bty = "n",
+       xpd = TRUE,
+       cex = 0.8)
+
+
+```
+
+##### Section 2: (Total of 15 points) ##################################
+
+#####  (2) Conditional probabilities appear in many contexts and, in particular, are used by Bayes' Theorem. Correlations are another means for evaluating dependency between variables. The dataset "faithful"" is part of the "datasets" package and may be loaded with the statement *data(faithful)*. It contains 272 observations of 2 variables;  waiting time between eruptions (in minutes) and the duration of the eruption (in minutes) for the Old Faithful geyser in Yellowstone National Park.
+
+(2)(a) (6 points) Load the "faithful" dataset and present summary statistics and a histogram of waiting times.  Additionally, compute the empirical conditional probability of an eruption less than 3.5 minutes, if the waiting time exceeds 70 minutes.
+
+```{r Part_2a}
+data(faithful, package = "datasets")
+summary(faithful)
+hist(faithful$waiting,
+     col = "#CDB4DB",
+     border = "white",
+     main = "Old Faithful Waiting Times",
+     xlab = "Waiting Time (minutes)",
+     ylab = "Frequency")
+
+waiting_over_70 <- sum(faithful$waiting > 70)
+
+both_conditions <- sum(faithful$eruptions < 3.5 &
+                       faithful$waiting > 70)
+
+conditional_probability <- both_conditions / waiting_over_70
+
+waiting_over_70
+both_conditions
+conditional_probability
+
+```
+
+(i) Identify any observations in "faithful" for which the waiting time exceeds 90 minutes and the eruptions last longer than 5 minutes.  List and show any such observations in a distinct color on a scatterplot of all eruption (vertical axis) and waiting times (horizontal axis). Include a horizontal line at eruption = 5.0, and a vertical line at waiting time = 90.  Add a title and appropriate text. 
+
+```{r Part_2ai}
+selected <- faithful$waiting > 90 & faithful$eruptions > 5
+faithful[selected, ]
+
+old_par <- par(mfrow = c(1, 1), mar = c(5, 4, 4, 10))
+
+plot(faithful$waiting, faithful$eruptions,
+     pch = 19, col = "#9B86BD",
+     main = "Old Faithful Eruptions",
+     xlab = "Waiting Time (minutes)",
+     ylab = "Eruption Duration (minutes)",
+     ylim = c(1.5, 5.5))
+
+abline(h = 5, v = 90, lty = 2, col = "gray50")
+
+points(faithful$waiting[selected],
+       faithful$eruptions[selected],
+       pch = 19, col = "#D65A88", cex = 1.3)
+
+text(faithful$waiting[selected],
+     faithful$eruptions[selected],
+     labels = which(selected),
+     pos = 3, cex = 0.8)
+
+legend(x = par("usr")[2] + 2,
+       y = par("usr")[4],
+       xjust = 0,
+       legend = c("Other observations",
+                  "Waiting > 90 min\nand eruption > 5 min"),
+       col = c("#9B86BD", "#D65A88"),
+       pch = 19,
+       bty = "n",
+       xpd = TRUE,
+       cex = 0.8)
+
+   
+```
+
+## AI-use disclosure
+
+State which AI tool(s), if any, you used; identify the assignment item(s) on which you used each tool; and explain what the tool contributed and what you changed, checked, or verified yourself.
+
+If you did not use an AI tool, write exactly: `None — I did not use an AI tool on this assignment.`
+
+**Your statement:** (I looked up on Google different colors that R has and how to code them.)

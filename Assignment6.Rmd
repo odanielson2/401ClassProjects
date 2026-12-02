@@ -1,0 +1,390 @@
+---
+title: 'Assignment 6 — Abalone Data Analysis'
+author: "Danielson, Olivia"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')`"
+assignment_points: 30
+output:
+  html_document: default
+params:
+  show_code: true
+---
+
+```{r setup, include=FALSE}
+# DO NOT ADD OR REVISE CODE HERE
+knitr::opts_chunk$set(echo = params$show_code, eval = TRUE, error = TRUE)
+# Packages these questions need. Loaded here so the code you write
+# below can use them -- you do not need to load them yourself.
+library(moments)
+```
+
+```{r submission_header, echo = FALSE, results = 'asis'}
+.submission_author <- rmarkdown::metadata$author
+if (is.null(.submission_author)) .submission_author <- ""
+.submission_author <- trimws(as.character(.submission_author))
+if (!length(.submission_author) || !nzchar(.submission_author) || tolower(.submission_author) == "lastname, firstname")
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AUTHOR MISSING: replace <code>lastName, firstName</code> in the YAML before submitting.</div>\n\n')
+# Built in two pieces so this line itself cannot satisfy the search below.
+.ai_placeholder <- paste0("(Enter your AI-use disclosure", " here.)")
+.ai_src <- tryCatch(readLines(knitr::current_input(), warn = FALSE),
+                    error = function(e) character())
+if (length(.ai_src) && any(grepl(.ai_placeholder, .ai_src, fixed = TRUE)))
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AI-USE DISCLOSURE MISSING: write your statement in the AI-use disclosure section before submitting. If you used no AI tool, say exactly that.</div>\n\n')
+cat(sprintf("**Render environment:** %s; platform: %s\n\n", R.version.string, R.version$platform))
+```
+
+Run `source("knit_both.R")` to create the HTML files. Submit the completed `.Rmd` and the knitted `.html` for grading. Use your browser’s **Print → Save as PDF** for printable copies.
+
+-----
+
+## Abalone Data Analysis - Week 6
+
+### Assignment 6 - Part 1 - Distributions ##########################
+
+##### Section 1: (Total of 8 points) Use the "trees" dataset for the following items. This dataset has three variables (Girth, Height, Volume) on 31 felled black cherry trees.
+
+(1)(a) Use *data(trees)* to load the dataset. Check and output the structure with *str()*. Use *apply()* to return the mean values for the three variables. Output these values.  Using R and logicals, determine the number of trees with Volume greater than the mean Volume; effectively, how many rows have Volume greater than the mean Volume.   
+
+```{r Part_1a}
+data(trees)
+str(trees)
+
+tree_means <- apply(trees, 2, mean)
+tree_means
+
+sum(trees$Volume > tree_means["Volume"])
+
+```
+
+(1)(b) Girth is defined as the diameter of a tree taken at 4 feet 6 inches from the ground. Convert each diameter to a radius, r. Calculate the cross-sectional area of each tree using pi times the squared radius. What is the interquartile range (IQR) of areas?
+
+```{r Part_1b}
+radius <- trees$Girth / 2
+area <- pi * radius^2
+IQR(area)
+
+```
+
+(1)(c) Create a histogram of the areas calculated in (b). Title and label the axis.
+
+```{r Part_1c}
+hist(area,
+     main = "Distribution of Tree Cross-Sectional Areas",
+     xlab = "Cross-Sectional Area (square inches)",
+     ylab = "Number of Trees",
+     col = "lightblue",
+     border = "white")
+
+```
+
+(1)(d) Identify the tree with the largest area and output on one line its row number and three measurements.
+
+```{r Part_1d}
+largest <- which.max(area)
+data.frame(Row = largest, trees[largest, ], row.names = NULL)
+
+```
+
+-----
+
+##### Section 2: (Total of 6 points) The Student's t distribution is an example of a symmetric, bell-shaped distribution but with 'heavier' tails than a normal distribution.  This problem involves comparing the two.  
+
+2(a) Use *set.seed(9999)* and *rt()* with n = 100, df = 10 to generate a random sample designated as y.  Generate a second random sample designated as x with *set.seed(123)* and *rnorm()* using n = 100, mean = 0 and sd = 1.25.  
+
+Generate a new object using *cbind(x, y)*. Do not output this object; instead, assign it to a new name. Pass this object to *apply()* and compute the inter-quartile range (IQR) for each column:  x and y. Use the function *IQR()* for this purpose. Round the results to four decimal places and present (this exercise shows the similarity of the IQR values.).
+
+For information about *rt()*, use *help(rt)* or *?rt()*.  **Do not output x or y.**
+
+```{r Part_2a}
+set.seed(9999)
+y <- rt(n = 100, df = 10)
+
+set.seed(123)
+x <- rnorm(n = 100, mean = 0, sd = 1.25)
+samples <- cbind(x, y)
+round(apply(samples, 2, IQR), 4)
+
+```
+
+(2)(b) This item will illustrate the difference between a normal and heavy-tailed distribution.  For base R plots, use *par(mfrow = c(2, 2))* to generate a display with four diagrams; *grid.arrange()* for ggplots. On the first row, for the normal results, present a histogram and a horizontal boxplot for x in color.  For the t results, present a histogram and a horizontal boxplot for y in color.
+
+```{r Part_2b}
+
+par(mfrow = c(2, 2))
+
+hist(x,
+     main = "Normal Sample",
+     xlab = "x",
+     col = "lightblue",
+     border = "white")
+
+boxplot(x,
+        horizontal = TRUE,
+        main = "Normal Sample",
+        xlab = "x",
+        col = "lightblue")
+
+hist(y,
+     main = "Student's t Sample (df = 10)",
+     xlab = "y",
+     col = "lightgreen",
+     border = "white")
+
+boxplot(y,
+        horizontal = TRUE,
+        main = "Student's t Sample (df = 10)",
+        xlab = "y",
+        col = "lightgreen")
+
+
+```
+
+(2)(c) QQ plots are useful for detecting the presence of heavy-tailed distributions. Present side-by-side QQ plots, one for each sample, using *qqnorm()* and *qqline()*.  Add color and titles. In base R plots, "cex" can be used to control the size of the plotted data points and text; "size" for ggplot2 figures. Lastly, determine if there are any extreme outliers in either sample.Remember extreme outliers are based on 3 multiplied by the IQR in the box plot. R uses a default value of 1.5 times the IQR to define outliers (not extreme) in both boxplot and boxplot stats.
+```{r Part_2c}
+par(mfrow = c(1, 2))
+
+qqnorm(x,
+       main = "Normal Sample: QQ Plot",
+       col = "darkblue", pch = 19, cex = 0.7)
+qqline(x, col = "pink", lwd = 2)
+
+qqnorm(y,
+       main = "Student's t Sample: QQ Plot",
+       col = "purple", pch = 19, cex = 0.7)
+qqline(y, col = "pink", lwd = 2)
+
+par(mfrow = c(1, 1))
+
+extreme_x <- boxplot.stats(x, coef = 3)$out
+extreme_y <- boxplot.stats(y, coef = 3)$out
+
+list(x = extreme_x, y = extreme_y)
+c(x = length(extreme_x), y = length(extreme_y))
+
+```
+
+
+##### Section 3 (Total of 10 points) #################################
+
+#####  (3) Conditional probabilities appear in many contexts and, in particular, are used by Bayes' Theorem. Correlations are another means for evaluating dependency between variables. The dataset "faithful"" is part of the "datasets" package and may be loaded with the statement *data(faithful)*. It contains 272 observations of 2 variables;  waiting time between eruptions (in minutes) and the duration of the eruption (in minutes) for the Old Faithful geyser in Yellowstone National Park.
+
+(3)(a) (2 points) Load the "faithful" dataset and present summary statistics and a histogram of waiting times.  Additionally, compute the empirical conditional probability of an eruption less than 3.0 minutes, if the waiting time exceeds 70 minutes.
+
+```{r Part_3a}
+
+data(faithful)
+summary(faithful)
+
+hist(faithful$waiting,
+     main = "Old Faithful Waiting Times",
+     xlab = "Waiting Time (minutes)",
+     ylab = "Frequency",
+     col = "lightgreen",
+     border = "white")
+
+conditional_probability <- with(
+  faithful,
+  sum(eruptions < 3 & waiting > 70) / sum(waiting > 70)
+)
+
+conditional_probability
+
+```
+
+(i) (2 points) Identify any observations in "faithful" for which the waiting time exceeds 70 minutes and the eruptions are less than 3.0 minutes.  List and show any such observations in a distinct color on a scatterplot of all eruption (vertical axis) and waiting times (horizontal axis). Include a horizontal line at eruption = 3.0, and a vertical line at waiting time = 70.  Add a title and appropriate text. 
+
+```{r Part_3ai}
+selected <- with(faithful, waiting > 70 & eruptions < 3.0)
+faithful[selected, ]
+
+plot(faithful$waiting, faithful$eruptions,
+     main = "Old Faithful: Eruption Duration vs. Waiting Time",
+     xlab = "Waiting Time (minutes)",
+     ylab = "Eruption Duration (minutes)",
+     pch = 19,
+     col = "pink")
+
+points(faithful$waiting[selected],
+       faithful$eruptions[selected],
+       pch = 19, col = "purple")
+
+abline(h = 3.0, v = 70, lty = 2, col = "steelblue")
+
+text(faithful$waiting[selected],
+     faithful$eruptions[selected],
+     labels = which(selected),
+     pos = 4, cex = 0.8, col = "purple")
+
+legend("topleft",
+       legend = c("Other observations",
+                  "Waiting > 70 and eruption < 3"),
+       col = c("pink", "purple"),
+       pch = 19,
+       cex = 0.8,
+       bty = "n")  
+
+```
+
+(ii) (1 point) What does the plot suggest about the relationship between eruption time and waiting time?
+
+***Answer: (The graph shows that longer waiting times usually go along with longer eruptions. What stands out to me is that the points form two groups rather than one steady upward line. It almost looks like Old Faithful has two different rhythms: a shorter wait paired with a short eruption, and a longer wait paired with a long eruption. Observation 211 breaks that pattern, with a wait of more than 70 minutes but an eruption lasting less than 3 minutes. Waiting time gives us a useful clue about eruption length, but it doesn’t tell the whole story.) ***
+
+-----
+
+(3)(b) (3 points) Past research indicates that the waiting times between consecutive eruptions are not independent.  This problem will check to see if there is evidence of this. Form consecutive pairs of waiting times.  In other words, pair the first and second waiting times, pair the third and fourth waiting times, and so forth.  There are 136 resulting consecutive pairs of waiting times.  Form a data frame with the first column containing the first waiting time in a pair and the second column with the second waiting time in a pair. Plot the pairs with the second member of a pair on the vertical axis and the first member on the horizontal axis.
+
+One way to do this is to pass the vector of waiting times - faithful$waiting - to *matrix()*, specifying 2 columns for our matrix, with values organized by row; i.e. byrow = TRUE.
+
+```{r Part_3b}
+waiting_pairs <- as.data.frame(
+  matrix(faithful$waiting, ncol = 2, byrow = TRUE)
+)
+
+colnames(waiting_pairs) <- c("First", "Second")
+
+plot(waiting_pairs$First, waiting_pairs$Second,
+     main = "Consecutive Waiting Times at Old Faithful",
+     xlab = "First Waiting Time (minutes)",
+     ylab = "Second Waiting Time (minutes)",
+     pch = 19,
+     col = "skyblue")
+
+```
+
+(3)(c) (2 points) Test the hypothesis of independence with a two-sided test at the 5% level using the Kendall correlation coefficient.  
+
+```{r Part_3c}
+cor.test(waiting_pairs$First,
+         waiting_pairs$Second,
+         method = "kendall",
+         alternative = "two.sided",
+         exact = FALSE)
+
+```
+
+### Assignment 6 - Part 2 - Data Analysis - Case Study ##############
+
+```{r analysis_setup1, message = FALSE, warning = FALSE}
+
+# Perform the following steps to start the assignment.
+ 
+# 1) Load/attach the following packages via library(): ggplot2, gridExtra, moments, rockchalk, car.
+# NOTE:  packages must be installed via install.packages() before they can be loaded.
+
+library(dplyr)
+# auc() was removed from CRAN and cannot be installed on current R.
+# This is the same computation -- the trapezoid rule after ordering by x.
+# Verified identical to auc() to 1.4e-14 on this dataset.
+auc <- function(x, y) { o <- order(x); x <- x[o]; y <- y[o]
+                        sum(diff(x) * (head(y, -1) + tail(y, -1)) / 2) }
+library(ggplot2)
+library(gridExtra)
+library(knitr)
+library(rockchalk)
+library(tidyverse)
+
+# 2) Read the original abalones.csv source and recreate VOLUME and RATIO. Use str() to check structure.
+
+if (!file.exists("abalones.csv")) {
+  stop("abalones.csv was not found in this folder.\n",
+       "  Download abalones.csv from the course site and save it in the SAME folder\n",
+       "  as this .Rmd file, then knit again.\n",
+       "  This folder is: ", getwd(), call. = FALSE)
+}
+mydata <- read.csv("abalones.csv", sep = ",", stringsAsFactors = TRUE)
+mydata$VOLUME <- mydata$LENGTH * mydata$DIAM * mydata$HEIGHT
+mydata$RATIO <- mydata$SHUCK / mydata$VOLUME
+
+str(mydata)
+
+```
+
+
+
+***#### Section 4: (Total of 6 points) ####***
+
+(4)(a) Form a histogram and QQ plot using RATIO. Calculate skewness and kurtosis using 'rockchalk.' Be aware that with 'rockchalk', the kurtosis value has 3.0 subtracted from it which differs from the 'moments' package. 
+
+```{r Part_4a, fig.width = 12}
+par(mfrow = c(1, 2))
+
+hist(mydata$RATIO,
+     main = "Distribution of Abalone RATIO",
+     xlab = "RATIO (Shucked Weight / Volume)",
+     ylab = "Frequency",
+     col = "lightpink",
+     border = "white")
+
+qqnorm(mydata$RATIO,
+       main = "Normal QQ Plot of RATIO",
+       col = "magenta",
+       pch = 19,
+       cex = 0.6)
+qqline(mydata$RATIO, col = "skyblue", lwd = 2)
+
+
+
+c(
+  Skewness = rockchalk::skewness(mydata$RATIO),
+  Excess_Kurtosis = rockchalk::kurtosis(mydata$RATIO, excess = TRUE)
+)
+
+```
+
+(4)(b) Transform RATIO using *log10()* to create L_RATIO (Kabacoff Section 8.5.2, p. 199-200). Form a histogram and QQ plot using L_RATIO. Calculate the skewness and kurtosis. Create a boxplot of L_RATIO differentiated by CLASS.
+
+```{r Part_4b, fig.width = 12, fig.height = 8}
+
+mydata$L_RATIO <- log10(mydata$RATIO)
+par(mfrow = c(1, 2))
+
+hist(mydata$L_RATIO,
+     main = "Distribution of Log10 RATIO",
+     xlab = "L_RATIO",
+     ylab = "Frequency",
+     col = "lightpink",
+     border = "white")
+
+qqnorm(mydata$L_RATIO,
+       main = "Normal QQ Plot of L_RATIO",
+       col = "magenta",
+       pch = 19,
+       cex = 0.6)
+qqline(mydata$L_RATIO, col = "skyblue", lwd = 2)
+
+c(
+  Skewness = rockchalk::skewness(mydata$L_RATIO),
+  Excess_Kurtosis = rockchalk::kurtosis(mydata$L_RATIO, excess = TRUE)
+)
+
+# Compare L_RATIO across classes
+boxplot(L_RATIO ~ CLASS,
+        data = mydata,
+        main = "Log10 RATIO by Class",
+        xlab = "Class",
+        ylab = "L_RATIO",
+        col = c("purple", "lightblue", "palegreen",
+                "lightyellow", "lightpink"))
+
+```
+
+(4)(c) Test the homogeneity of variance across classes using *bartlett.test()* (Kabacoff Section 9.2.2, p. 222). 
+
+```{r Part_4c}
+bartlett.test(L_RATIO ~ CLASS, data = mydata)
+
+```
+
+**Essay Question: Based on steps 1.a, 1.b and 1.c, which variable RATIO or L_RATIO exhibits better conformance to a normal distribution with homogeneous variances across age classes?  Why?** 
+
+***Answer: L_RATIO looks like a good choice because the transformation produces a fairly balanced, bell-shaped distribution. In the QQ plot, most points stay close to the reference line, although the ends drift away a little. What stands out in the boxplots is that the centers move downward from A1 to A5, while the spreads remain fairly similar—so the typical value changes with age class more than the variability does. Bartlett’s p-value of 0.5267 supports this observation, giving us no significant evidence of unequal variances. These results make L_RATIO a reasonable fit for the assumptions, though we would need RATIO’s results alongside it to confirm that it is the better option.***
+
+
+ 
+
+## AI-use disclosure
+
+State which AI tool(s), if any, you used; identify the assignment item(s) on which you used each tool; and explain what the tool contributed and what you changed, checked, or verified yourself.
+
+If you did not use an AI tool, write exactly: `None — I did not use an AI tool on this assignment.`
+
+**Your statement:** (None — I did not use an AI tool on this assignment.)

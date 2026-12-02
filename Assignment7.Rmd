@@ -1,0 +1,184 @@
+---
+title: 'Assignment 7 — Abalone Case Study'
+author: "Danielson, Olivia"
+date: "`r format(Sys.time(), '%Y-%m-%d %H:%M:%S %Z')`"
+assignment_points: 30
+output:
+  html_document: default
+params:
+  show_code: true
+---
+
+```{r setup, include=FALSE}
+# DO NOT ADD OR REVISE CODE HERE
+knitr::opts_chunk$set(echo = params$show_code, eval = TRUE, error = TRUE)
+# Packages these questions need. Loaded here so the code you write
+# below can use them -- you do not need to load them yourself.
+library(ggplot2)
+library(gridExtra)
+```
+
+```{r submission_header, echo = FALSE, results = 'asis'}
+.submission_author <- rmarkdown::metadata$author
+if (is.null(.submission_author)) .submission_author <- ""
+.submission_author <- trimws(as.character(.submission_author))
+if (!length(.submission_author) || !nzchar(.submission_author) || tolower(.submission_author) == "lastname, firstname")
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AUTHOR MISSING: replace <code>lastName, firstName</code> in the YAML before submitting.</div>\n\n')
+# Built in two pieces so this line itself cannot satisfy the search below.
+.ai_placeholder <- paste0("(Enter your AI-use disclosure", " here.)")
+.ai_src <- tryCatch(readLines(knitr::current_input(), warn = FALSE),
+                    error = function(e) character())
+if (length(.ai_src) && any(grepl(.ai_placeholder, .ai_src, fixed = TRUE)))
+  cat('<div style="border:4px solid #b00020;padding:1em;font-size:1.25em;font-weight:bold;color:#b00020;">AI-USE DISCLOSURE MISSING: write your statement in the AI-use disclosure section before submitting. If you used no AI tool, say exactly that.</div>\n\n')
+cat(sprintf("**Render environment:** %s; platform: %s\n\n", R.version.string, R.version$platform))
+```
+
+Run `source("knit_both.R")` to create the HTML files. Submit the completed `.Rmd` and the knitted `.html` for grading. Use your browser’s **Print → Save as PDF** for printable copies.
+
+
+
+
+```{r abalone_state, include = FALSE}
+if (!file.exists("abalones.csv")) {
+  stop("abalones.csv was not found in this folder.\n",
+       "  Download abalones.csv from the course site and save it in the SAME folder\n",
+       "  as this .Rmd file, then knit again.\n",
+       "  This folder is: ", getwd(), call. = FALSE)
+}
+mydata <- read.csv("abalones.csv", sep = ",", stringsAsFactors = TRUE)
+mydata$VOLUME <- mydata$LENGTH * mydata$DIAM * mydata$HEIGHT
+mydata$RATIO <- mydata$SHUCK / mydata$VOLUME
+mydata$L_RATIO <- log10(mydata$RATIO)
+mydata$TYPE <- factor(ifelse(mydata$SEX == "I", "I", "ADULT"))
+mydata$L_SHUCK <- log10(mydata$SHUCK)
+mydata$L_VOLUME <- log10(mydata$VOLUME)
+```
+
+## Abalone Case Study - Week 7
+
+***#### Section 2 (Total of 15 points) ####***
+
+(2)(a) Perform an analysis of variance with *aov()* on L_RATIO using CLASS and SEX as the independent variables (Kabacoff chapter 9, p. 212-229). Assume equal variances. Perform two analyses. First, fit a model with the interaction term CLASS:SEX. Then, fit a model without CLASS:SEX. Use *summary()* to obtain the analysis of variance tables (Kabacoff chapter 9, p. 227).
+
+```{r Part_2a}
+model_interaction <- aov(L_RATIO ~ CLASS * SEX, data = mydata)
+summary(model_interaction)
+
+model_no_interaction <- aov(L_RATIO ~ CLASS + SEX, data = mydata)
+summary(model_no_interaction)
+
+```
+
+**Essay Question:  Compare the two analyses.  What does the non-significant interaction term suggest about the relationship between L_RATIO and the factors CLASS and SEX?**
+
+***Answer: Looking at the two analyses,they are similar but still a bit different. L_RATIO changes a little bit when looking at CLASS and SEX, despite whetehr or not the interaction is included. The interaction does have a high p value, of 0.86709. This means that there is no evidence between CLASS and L_RATIO differs across sex categories. I like to think about this as the groups do follow a similar age-class patter, even if they are sitting at somewhat different levels. The do not appear to need separate patters for each group. Now looking at when the interaction is removed, there is barely a change between the results for CLASS and SEX. Because of this, the simpler model without the interaction would be the better choice. Although it is important to remember that this does not prove the patterns are identical, but the extra complexity adds little here.***
+
+
+(2)(b) For the model without CLASS:SEX (i.e. without an interaction term), obtain multiple comparisons with the *TukeyHSD()* function. Interpret the results at the 95% confidence level (*TukeyHSD()* will adjust for unequal sample sizes). 
+
+```{r Part_2b}
+tukey_results <- TukeyHSD(model_no_interaction, conf.level = 0.95)
+tukey_results
+
+```
+
+**Additional Essay Question:  first, interpret the trend in coefficients across age classes. What is this indicating about L_RATIO?  Second, do these results suggest male and female abalones can be combined into a single category labeled as 'adults?' If not, why not?**
+
+***Answer: When looking at the age class comparisons, there is a downward trend in the L_RATIO from A1 to A5. Looking at just the comparison of an older class with a younger class is negative. They are also all statistically significant except A2 versus A1. This can equate to that older abalones generally have less shucked meat weight, relative to their volume. There is a thing though that an abalone can get larger without its meat weight increasing at the same rate. This would connect back to relative meat weight, not whether older abalones weigh less overall. I do think that combining males and females into an adults category is fair here. The estimated difference is about 0.0021, which is very small and looking at the adjusted p-value from that os 0.9413 provides no evidence of a difference in mean L_RATIO. Infants though have a very much lower L_RATIO than both females and males. This supports an adult versus infant grouping, although a non significant male to female comparison does not prove that the two groups are identical.***
+
+
+***####  Section 3: (Total of 15 points) ####***
+
+(3)(a1) Here, we will combine "M" and "F" into a new level, "ADULT". The code for doing this is given to you. For (3)(a1), all you need to do is execute the code as given.
+
+```{r Part_3a1}
+# Here, we show how to define the new variable TYPE using only base R functions:
+mydata$TYPE <- factor(ifelse(mydata$SEX == "I", "I", "ADULT"))
+table(mydata$TYPE)
+
+
+```
+
+(3)(a2)  Present side-by-side histograms of VOLUME. One should display infant volumes and, the other, adult volumes. 
+
+```{r Part_3a2, fig.width = 12}
+volume_breaks <- pretty(range(mydata$VOLUME), n = 15)
+par(mfrow = c(1, 2))
+
+hist(mydata$VOLUME[mydata$TYPE == "I"],
+     breaks = volume_breaks,
+     xlim = range(volume_breaks),
+     main = "Infant Abalone Volumes",
+     xlab = "Volume",
+     ylab = "Frequency",
+     col = "lightblue",
+     border = "white")
+
+hist(mydata$VOLUME[mydata$TYPE == "ADULT"],
+     breaks = volume_breaks,
+     xlim = range(volume_breaks),
+     main = "Adult Abalone Volumes",
+     xlab = "Volume",
+     ylab = "Frequency",
+     col = "lightgreen",
+     border = "white")
+
+```
+
+**Essay Question: Compare the histograms.  How do the distributions differ? Are there going to be any difficulties separating infants from adults based on VOLUME?**
+
+***Answer: The infants tend to be smaller, with most volumes clustered below 300 and a few much larger ones stretching out to the right. The adults are generally larger, with most values around 350–450 and a more balanced spread on either side. The tricky part is that there’s no clear point where infant volumes end and adult volumes begin. An abalone with a volume of 250 could fit into either group. Volume can help us make an educated guess, but using it alone would mistake some large infants for adults and some small adults for infants.***
+
+(3)(b) Create a scatterplot of SHUCK versus VOLUME and a scatterplot of their base ten logarithms, labeling the variables as L_SHUCK and L_VOLUME. Please be aware the variables, L_SHUCK and L_VOLUME, present the data as orders of magnitude (i.e. VOLUME = 100 = 10^2 becomes L_VOLUME = 2). Use color to differentiate CLASS in the plots. Repeat using color to differentiate by TYPE. 
+
+```{r Part_3b, fig.width = 12, fig.height = 8}
+
+mydata$L_SHUCK <- log10(mydata$SHUCK)
+mydata$L_VOLUME <- log10(mydata$VOLUME)
+
+library(ggplot2)
+library(gridExtra)
+
+p1 <- ggplot(mydata, aes(x = VOLUME, y = SHUCK, color = CLASS)) +
+  geom_point(alpha = 0.6) +
+  labs(title = "Shucked Weight vs. Volume by Class",
+       x = "VOLUME", y = "SHUCK") +
+  theme_minimal()
+
+p2 <- ggplot(mydata, aes(x = L_VOLUME, y = L_SHUCK, color = CLASS)) +
+  geom_point(alpha = 0.6) +
+  labs(title = "Log10 Measurements by Class",
+       x = "L_VOLUME", y = "L_SHUCK") +
+  theme_minimal()
+
+p3 <- ggplot(mydata, aes(x = VOLUME, y = SHUCK, color = TYPE)) +
+  geom_point(alpha = 0.6) +
+  scale_color_manual(values = c("ADULT" = "blue",
+                                "I" = "purple")) +
+  labs(title = "Shucked Weight vs. Volume by Type",
+       x = "VOLUME", y = "SHUCK") +
+  theme_minimal()
+
+p4 <- ggplot(mydata, aes(x = L_VOLUME, y = L_SHUCK, color = TYPE)) +
+  geom_point(alpha = 0.6) +
+  scale_color_manual(values = c("ADULT" = "blue",
+                                "I" = "purple")) +
+  labs(title = "Log10 Measurements by Type",
+       x = "L_VOLUME", y = "L_SHUCK") +
+  theme_minimal()
+
+grid.arrange(p1, p2, p3, p4, ncol = 2)
+
+```
+
+**Additional Essay Question:  Compare the two scatterplots. What effect(s) does log-transformation appear to have on the variability present in the plot?  What are the implications for linear regression analysis? Where do the various CLASS levels appear in the plots? Where do the levels of TYPE appear in the plots?**
+
+***Answer: In the original plots, the points spread out as volume increases, so larger abalones have a wider range of shucked weights. After taking logarithms, the points form a straighter, more evenly spread band. This makes the transformed data look better suited to linear regression, although we would still need to check the model’s residuals. The younger classes, especially A1, tend to appear near the lower left, while the older classes appear farther up and to the right. There is plenty of overlap, particularly among A3, A4, and A5. Infants and adults show a similar pattern: infants are mostly toward the lower left and adults toward the upper right, but they mix in the middle. What I find interesting is that the log transformation almost acts like a magnifying glass for the smallest abalones. Their differences are hard to see in the original plots because they are crowded near zero. The log scale reveals those differences while showing that infants and adults largely follow the same relationship between volume and shucked weight.***
+
+## AI-use disclosure
+
+State which AI tool(s), if any, you used; identify the assignment item(s) on which you used each tool; and explain what the tool contributed and what you changed, checked, or verified yourself.
+
+If you did not use an AI tool, write exactly: `None — I did not use an AI tool on this assignment.`
+
+**Your statement:** (I asked google to help me place all four scatter plots next to eachother)
